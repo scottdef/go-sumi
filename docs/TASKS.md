@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 is done (the seed). Next up: **T1.6**.
+**Status:** P0 is done (the seed). Next up: **T1.7**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -88,7 +88,7 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
     - saving a 100 MiB body leaves `RssAnon` growth under 2 MiB (Linux; skipped elsewhere).
   - *Notes:* a new file has no ETag, so `If-None-Match: *` (create-only) is the precondition for creating; without either header → 428. `root.Clean` now refuses `..` and a leading `/` (400) instead of mapping them inside the tree. `mv` refuses to replace an existing target (409); type `o` marks devices, sockets and pipes, which `/f/` won't open. The 16 MiB cap and the 100 MiB RSS check conflict, so both are tested: a 100 MiB chunked PUT gets 413 with RssAnon +408 KiB, and with the cap raised in the test a full 100 MiB save grows it +228 KiB (Linux, no -race).
 
-- [ ] **T1.6 UI shell.**
+- [x] **T1.6 UI shell.**
   - *Files:* `internal/ui/{index.html,sumi.js,sumi.css,ui.go}` (`//go:embed`).
   - *Do:*
     - a tree pane with lazy expansion via `/api/ls`;
@@ -100,6 +100,7 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
     - a Go test asserts `sumi.js` ≤ 600 lines and all three assets together ≤ 40 KiB;
     - `scripts/smoke.sh` (new) starts sumi on a temp dir and, if `chromium` or `google-chrome` is on PATH, runs `--headless --dump-dom` and greps for the tree root; otherwise it prints SKIP;
     - add the browser checklist to `docs/CHECKLIST.md`.
+  - *Notes:* assets 20.3 KiB (sumi.js 456 lines, 14.6 KiB). The tree reads `/api/ls?json=1`, so the UI never parses Go-quoted names. CRLF files are written back as CRLF, since a textarea only returns LF. Rename, New file, New folder and Trash are in the toolbar. `smoke.sh` also checks the handshake, page and ls over curl, and runs `testdata/check.js` (diff and indent checks) under node. It first runs at T1.8, once the workbench serves.
 
 - [ ] **T1.7 Browser launch.**
   - *Files:* `internal/launch`.

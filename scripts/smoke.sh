@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# smoke.sh — start sumi on a temp dir and check the workbench comes up:
+#   always:   handshake, page and ls over curl
+#   chromium or google-chrome on PATH: --headless --dump-dom shows the rendered tree (else SKIP)
+#   firefox and SMOKE_SHOT=file.png:   a headless screenshot, for a human to look at
+#   node on PATH: the unit checks of sumi.js's pure helpers
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export GOTOOLCHAIN=local
+tmp=$(mktemp -d)
+pid=
+trap '[[ -n $pid ]] && kill $pid 2>/dev/null; rm -rf "$tmp"' EXIT
+go build -o "$tmp/sumi" ./cmd/sumi
+mkdir -p "$tmp/tree/docs"
+printf '# smoke\n' > "$tmp/tree/smoke-readme.md"
+printf 'package main\n' > "$tmp/tree/docs/main.go"
+"$tmp/sumi" -no-open "$tmp/tree" > "$tmp/out" 2>&1 &
+pid=$!
+url=
+for _ in $(seq 100); do
+  url=$(grep -o 'http://127\.0\.0\.1:[0-9]*/?t=[A-Z2-7]*' "$tmp/out" || true)
+  [[ -n $url ]] && break
+  sleep 0.05
+done
+[[ -n $url ]] || { cat "$tmp/out"; echo "smoke: sumi printed no URL" >&2; exit 1; }
+base=${url%%/\?t=*}
+
+code=$(curl -sS -c "$tmp/jar" -o /dev/null -w '%{http_code}' "$url")
+[[ $code == 303 ]] || { echo "smoke: handshake gave $code" >&2; exit 1; }
+curl -fsS -b "$tmp/jar" "$base/" | grep -q 'id="tree"'
+curl -fsS -b "$tmp/jar" "$base/api/ls?p=." | grep -q 'smoke-readme.md'
+echo "ok   handshake, page and ls over curl"
+
+browser=$(command -v chromium || command -v chromium-browser || command -v google-chrome || command -v google-chrome-stable || true)
+if [[ -n $browser ]]; then
+  # shellcheck disable=SC2086 # SMOKE_CHROME_FLAGS is a flag list (CI as root needs --no-sandbox)
+  dom=$(timeout 60 "$browser" --headless --disable-gpu ${SMOKE_CHROME_FLAGS:-} --user-data-dir="$tmp/chrome" \
+    --virtual-time-budget=5000 --dump-dom "$url" 2>/dev/null)
+  grep -q 'id="tree"' <<<"$dom" || { echo "smoke: no tree root in the DOM" >&2; exit 1; }
+  grep -q 'smoke-readme.md' <<<"$dom" || { echo "smoke: the tree did not render its entries" >&2; exit 1; }
+  echo "ok   headless DOM shows the tree ($(basename "$browser"))"
+else
+  echo "SKIP headless DOM (no chromium or google-chrome on PATH)"
+fi
+
+if [[ -n ${SMOKE_SHOT:-} ]] && command -v firefox >/dev/null; then
+  timeout 60 firefox --headless --no-remote --profile "$(mkdir -p "$tmp/ff" && echo "$tmp/ff")" \
+    --window-size=1280,800 --screenshot "$SMOKE_SHOT" "$url" >/dev/null 2>&1 || true
+  [[ -s $SMOKE_SHOT ]] && echo "ok   screenshot in $SMOKE_SHOT (firefox)" || echo "SKIP screenshot (firefox failed)"
+fi
+
+if command -v node >/dev/null; then node internal/ui/testdata/check.js
+else echo "SKIP sumi.js checks (no node on PATH)"; fi

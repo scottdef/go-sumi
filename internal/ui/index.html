@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sumi</title>
+<link rel="stylesheet" href="/sumi.css">
+<script src="/sumi.js" defer></script>
+</head>
+<body>
+<header id="bar">
+  <strong class="brand">墨 sumi</strong>
+  <nav id="tools">
+    <button type="button" data-act="new-file" title="New file in the selected folder">New file</button>
+    <button type="button" data-act="new-dir" title="New folder in the selected folder">New folder</button>
+    <button type="button" data-act="rename" title="Rename or move the selected item">Rename</button>
+    <button type="button" data-act="trash" title="Move the selected item to .sumi-trash/">Trash</button>
+    <button type="button" data-act="refresh" title="Reload the tree">Refresh</button>
+  </nav>
+  <form id="ask" hidden><label for="ask-in"></label><input id="ask-in" autocomplete="off" spellcheck="false"><button>OK</button><button type="button" class="cancel">Cancel</button></form>
+</header>
+<main id="panes">
+  <nav id="tree-pane" class="pane" aria-label="Files"><ul id="tree" class="tree" data-path="."></ul></nav>
+  <section id="edit-pane" class="pane" aria-label="Editor">
+    <div id="conflict" class="bar warn" hidden>Changed on disk —
+      <button type="button" data-act="reload">reload</button> ·
+      <button type="button" data-act="overwrite">overwrite</button> ·
+      <button type="button" data-act="diff">diff</button>
+    </div>
+    <div id="notice" class="bar" hidden></div>
+    <div id="editor">
+      <pre id="gutter" aria-hidden="true"></pre>
+      <textarea id="text" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" aria-label="File contents"></textarea>
+    </div>
+    <div id="diff" hidden><div class="bar">disk (−) vs editor (+) <button type="button" data-act="close-diff">close</button></div><pre></pre></div>
+  </section>
+  <section id="preview" class="pane" aria-label="Preview"><p class="placeholder">Preview arrives in P2.</p></section>
+</main>
+<footer id="status"><span id="file">no file</span><span id="msg"></span><span class="keys">Ctrl-S save · Tab / Shift-Tab indent</span></footer>
+</body>
+</html>

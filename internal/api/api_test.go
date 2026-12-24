@@ -295,3 +295,27 @@ func TestReadOnly(t *testing.T) {
 		t.Error("-ro wrote")
 	}
 }
+
+func TestHex(t *testing.T) {
+	f := setup(t)
+	big := make([]byte, HexMax+100)
+	for i := range big {
+		big[i] = byte(i)
+	}
+	os.WriteFile(filepath.Join(f.dir, "blob.bin"), big, 0o644)
+	w := f.do("GET", "/api/hex?p=blob.bin", "")
+	if w.Code != 200 || !strings.HasPrefix(w.Body.String(), "00000000  00 01 02 03 04 05 06 07  08 09 0a 0b 0c 0d 0e 0f  |................|\n") {
+		t.Fatalf("%d %q", w.Code, w.Body.String()[:min(80, w.Body.Len())])
+	}
+	if n := strings.Count(w.Body.String(), "\n"); n != HexMax/16 {
+		t.Errorf("%d lines, want %d (first 64 KiB only)", n, HexMax/16)
+	}
+	for _, c := range []struct {
+		p    string
+		want int
+	}{{"nope", 404}, {"sub", 400}, {"out/secret", 403}, {"../x", 400}} {
+		if w := f.do("GET", "/api/hex?p="+c.p, ""); w.Code != c.want {
+			t.Errorf("hex %s: %d, want %d", c.p, w.Code, c.want)
+		}
+	}
+}

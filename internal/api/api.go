@@ -3,6 +3,7 @@
 package api
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +19,9 @@ import (
 	"sumi/internal/mimetab"
 	"sumi/internal/root"
 )
+
+// HexMax is how much of a binary file the hex view shows.
+const HexMax = 64 << 10
 
 // MaxBody caps a save (PLAN §5.2). The UI opens files above 4 MiB read-only.
 const MaxBody = 16 << 20
@@ -37,6 +41,7 @@ type API struct {
 func (a *API) Handler() http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /api/ls", a.ls)
+	m.HandleFunc("GET /api/hex", a.hex)
 	m.HandleFunc("GET /f/{p...}", a.get)
 	m.HandleFunc("HEAD /f/{p...}", a.get)
 	m.HandleFunc("PUT /f/{p...}", a.write(a.put))
@@ -169,6 +174,29 @@ func (a *API) get(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "no-cache") // revalidate: the editor must see disk changes
 	http.ServeContent(w, r, path.Base(p), fi.ModTime(), f)
+}
+
+// hex streams a hexdump -C style view of the first HexMax bytes of p.
+func (a *API) hex(w http.ResponseWriter, r *http.Request) {
+	p := r.URL.Query().Get("p")
+	f, err := a.Root.Open(p)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	defer f.Close()
+	if fi, err := f.Stat(); err != nil {
+		fail(w, err)
+		return
+	} else if !fi.Mode().IsRegular() {
+		http.Error(w, "not a regular file: "+p, http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	d := hex.Dumper(w)
+	io.Copy(d, io.LimitReader(f, HexMax))
+	d.Close()
 }
 
 // put saves the body over p. If-Match must name the current ETag; a new
