@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 is done (the seed). Next up: **T1.4**.
+**Status:** P0 is done (the seed). Next up: **T1.5**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -64,7 +64,7 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
   - *Risk:* this relies on `net.Pipe` deadlines firing on the fake clock. If they don't, record it in Notes and fall back to wall-clock tests with tolerances.
   - *Notes:* net.Pipe deadlines do fire on the fake clock: cut-offs at exactly 10 s and 60 s. net/http answers a half request line with a 400 before closing. Go lets headers run to MaxHeaderBytes + 4096 (bufio slop) before a 431, so the field is set to 4 KiB for an effective 8 KiB limit.
 
-- [ ] **T1.4 Session handshake.**
+- [x] **T1.4 Session handshake.**
   - *Files:* `internal/session`.
   - *Do:*
     - `New(port)` makes a token with `crypto/rand.Text`;
@@ -72,6 +72,7 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
     - a wrong token gets 403;
     - the cookie then passes `guard.Wrap`.
   - *Accept:* httptest tests. The token never appears in `Location`, and a second `?t=` after a successful handshake is still accepted, so a reload works.
+  - *Notes:* the handshake also checks Host, takes only GET/HEAD with exactly one `t`, and sends `no-store` plus `Referrer-Policy: no-referrer` so the token isn't cached or leaked.
 
 - [ ] **T1.5 File API** (UI origin, behind guard).
   - *Files:* `internal/api`.
