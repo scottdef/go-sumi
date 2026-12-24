@@ -16,6 +16,7 @@ import (
 
 // In-process: Run serves, the handshake works, cancel stops it in time.
 func TestRunAndShutdown(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "a.md"), []byte("# a\n"), 0o644)
 	pr, pw := io.Pipe()

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -17,6 +18,7 @@ import (
 
 	"sumi/internal/bubble"
 	"sumi/internal/budget"
+	"sumi/internal/ctl"
 	"sumi/internal/netsim"
 	"sumi/internal/sim"
 	"sumi/internal/static"
@@ -55,12 +57,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "sumi tui: arrives in P4")
 		return 2
 	case "ctl":
-		fmt.Fprintln(stderr, "sumi ctl: arrives in P3")
-		return 2
+		return cmdCtl(o.rest, os.Stdin, stdout, stderr)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	err = workbench.Run(ctx, workbench.Config{Dir: o.dir, RO: o.ro, Exec: o.exec, NoOpen: o.noOpen, Version: version, Out: stdout})
+	err = workbench.Run(ctx, workbench.Config{Dir: o.dir, RO: o.ro, Exec: o.exec, NoOpen: o.noOpen, Version: version,
+		Out: stdout, Err: stderr, Sim: func(a []string, w io.Writer) int { return cmdSim(a, w, w) }})
 	if err != nil {
 		fmt.Fprintln(stderr, "sumi:", err)
 		return 1
@@ -99,6 +101,57 @@ func addLink(fs *flag.FlagSet) linkFlags {
 }
 
 // sumi serve: the tree as a read-only static site.
+// cmdCtl sends one command (its words) or, with "-", one per stdin line,
+// to the running sumi whose tree holds the working directory.
+func cmdCtl(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("ctl", flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "structured output")
+	pid := fs.Int("pid", 0, "the sumi to talk to, when several run")
+	list := fs.Bool("list", false, "list the running instances")
+	if code, ok := parseSub(fs, args, stdout, stderr); !ok {
+		return code
+	}
+	all, err := ctl.Running()
+	if err != nil {
+		fmt.Fprintln(stderr, "sumi ctl:", err)
+		return 1
+	}
+	if *list {
+		for _, i := range all {
+			fmt.Fprintf(stdout, "%d %s %s\n", i.PID, i.Addr, i.Dir)
+		}
+		return 0
+	}
+	var lines []string
+	switch rest := fs.Args(); {
+	case len(rest) == 1 && rest[0] == "-":
+		sc := bufio.NewScanner(stdin)
+		for sc.Scan() {
+			lines = append(lines, sc.Text())
+		}
+	case len(rest) > 0:
+		lines = []string{ctl.Line(rest)}
+	default:
+		fmt.Fprintln(stderr, "sumi ctl: no command (try: sumi ctl help)")
+		return 2
+	}
+	cwd, _ := os.Getwd()
+	in, err := ctl.Pick(all, *pid, cwd)
+	if err != nil {
+		fmt.Fprintln(stderr, "sumi ctl:", err)
+		return 1
+	}
+	ok, err := ctl.Send(in, lines, *asJSON, stdout)
+	if err != nil {
+		fmt.Fprintln(stderr, "sumi ctl:", err)
+		return 1
+	}
+	if !ok {
+		return 1
+	}
+	return 0
+}
+
 func cmdServe(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	addr := fs.String("addr", "127.0.0.1:8080", "listen address; anything but loopback exposes the tree")

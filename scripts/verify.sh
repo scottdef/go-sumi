@@ -36,6 +36,9 @@ for d in $deps; do
 done
 echo "${deps:-none (standard library only)}"
 
+step "ctl from the shell"
+if [[ $(uname) != MINGW* ]]; then scripts/ctltest.sh; else echo "SKIP (Unix only)"; fi
+
 step "rss gate"
 if [[ -x scripts/rssgate.sh && $(uname) == Linux ]]; then scripts/rssgate.sh
 else echo "SKIP (Linux only)"; fi

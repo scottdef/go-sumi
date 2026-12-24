@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0, P1 and P2 are done (the browser checklist, now including P2, still needs two human runs). Next up: **T3.1**.
+**Status:** P0, P1 and P2 are done (the browser checklist, now including P2, still needs two human runs). Next up: **T3.2**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -189,7 +189,7 @@ P2 gate status: save → reload 50.7 ms worst ✓ · ES-module page runs ✓ (he
 
 ## P3 — Acme layer and Network pane (§5.8, §5.12)
 
-- [ ] **T3.1 `internal/ctl` + `sumi ctl`.**
+- [x] **T3.1 `internal/ctl` + `sumi ctl`.**
   - *Do:*
     - a line protocol at `POST /ctl` (guarded);
     - built-ins `Get Put Preview Del New Look Rename Mem Exit Sim Tunnel`; `-exec` lets other words run as shell commands in the file's directory, with output to a `+Errors` pane;
@@ -197,6 +197,7 @@ P2 gate status: save → reload 50.7 ms worst ✓ · ES-module page runs ✓ (he
     - `sumi ctl` as a text client, plus `-json`;
     - tag lines in the UI.
   - *Accept:* tests per command; a test that the discovery file is 0600; a bash test driving `sumi ctl open/look/mem`.
+  - *Notes:* `POST /ctl` (guarded) takes one command per line and runs them in order, stopping at the first failure. Text answers by default (`?<cmd>: <error>` with 422); `Accept: application/json` gets one result object per command. One FIFO turn serializes every request; a shell command holds the turn only to start. Built-ins: Get, Put, Preview, Del, New, Look, Rename, Mem, Exit, Sim and Tunnel, plus Help; words match case-blind, and the only aliases are open→Get and save→Put, since ls/rm/mv aliases would shadow the shell under -exec (the browser run caught `ls` turning into Look). Del, New and Rename call the API's new exported Trash, Create, Mkdir and Move, so -ro and the HTTP status codes are shared. Get, Put and Preview reach open pages as SSE `ctl` events. Sim runs `cmdSim` itself, so results match `sumi sim`. Tunnel only points at the Network pane until T3.5. `-exec`: other words run as `sh -c` (`cmd /c`, `rc -c`) in the open file's directory (checked through root), with output streamed and capped at 1 MiB, 10 min per command, killed if the client goes. Discovery: `$XDG_RUNTIME_DIR/sumi/<pid>` (else UserCacheDir/sumi/run), dir 0700, file 0600 with O_EXCL, removed on exit; `sumi ctl` picks the instance whose tree holds the cwd (or `-pid`), and takes `-json`, `-list`, and `-` for commands on stdin. UI: a tag line above the editor (double-click a word, or select and press Enter) and a +Errors pane; sumi.js 577 lines. Tests: per-command table, -ro, exec (cwd, stderr, exit status, 1 MiB cap, ls not shadowed), HTTP order/stop/json/405/413, discovery 0600 and 0700 and Pick, and a bubble ordering test (three 1 s commands finish at exactly 1 s, 2 s, 3 s in arrival order). `scripts/ctltest.sh` (in verify) drives the real binary: open, look, mem, -json, a stdin batch, exit status, 0600, and exit stopping sumi and removing the file. Headless Firefox: tag select+Enter, double-click, `sumi ctl open/preview` driving the page, -exec `ls` and failures all worked. linux/amd64 9.38 MiB.
 
 - [ ] **T3.2 Search.** Streaming grep across the tree with `regexp` (no trigram index yet), results to the UI, and Ctrl-Shift-F. *Accept:* a 100 MiB tree search keeps RSS within gate.
 - [ ] **T3.3 Console bridge.** `?sumi-console` injects one script after `<head>` that forwards `console.*` and `onerror`. *Accept:* the injection happens only when requested; a test with a page that has no `<head>`.

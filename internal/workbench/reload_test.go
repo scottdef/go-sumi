@@ -26,6 +26,7 @@ type bench struct {
 // start runs the workbench on dir in-process and completes the handshake.
 func start(t *testing.T, dir string) *bench {
 	t.Helper()
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir()) // the discovery file goes here, not in the real one
 	pr, pw := io.Pipe()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)

@@ -1,4 +1,4 @@
-// sumi.js — the workbench UI: tree, editor, If-Match saves, rename, trash, live preview.
+// sumi.js — the workbench UI: tree, editor, If-Match saves, rename, trash, live preview, tag line.
 // Plain JS, no framework, no build step. Budget: 600 lines (ui_test.go).
 'use strict';
 
@@ -426,8 +426,8 @@ const previewURL = (p, sid) => pv.origin + '/' + encPath(p) + (MD.test(p) ? '?re
 
 // showPreview follows .md and .html files; any other file keeps the page
 // that may be loading it in view.
-function showPreview(p) {
-  if (!pv.origin || p === pv.path || !/\.(md|markdown|html?)$/i.test(p)) return;
+function showPreview(p, force) {
+  if (!pv.origin || p === pv.path || (!force && !/\.(md|markdown|html?)$/i.test(p))) return;
   pv.path = p;
   pv.md = MD.test(p);
   ui.pvPath.textContent = p;
@@ -483,6 +483,41 @@ async function onFS(e) {
   say('reloaded ' + st.path + ': changed on disk');
 }
 
+// ---- tag line (§5.8): commands are text, run by POST /ctl in the open
+// file's context. Output that says more than "done" goes to +Errors.
+
+async function runTag(line) {
+  if (!(line = line.trim())) return;
+  const r = await req('POST', '/ctl' + (st.path ? '?file=' + encodeURIComponent(st.path) : ''), line + '\n', { 'Content-Type': 'text/plain' });
+  const out = await r.text();
+  if (out.trim() && (!r.ok || !/^(get|put|preview|open|save)\b/i.test(line))) {
+    ui.errText.textContent = '% ' + line + '\n' + out;
+    ui.errors.hidden = false;
+  }
+  say(r.ok ? 'ran ' + line : line + ': failed', !r.ok);
+}
+
+// tagWord is the tag's selection, or the word under the caret.
+function tagWord() {
+  const t = ui.tag, v = t.value;
+  if (t.selectionStart !== t.selectionEnd) return v.slice(t.selectionStart, t.selectionEnd);
+  let s = t.selectionStart, e = s;
+  while (s > 0 && !/\s/.test(v[s - 1])) s--;
+  while (e < v.length && !/\s/.test(v[e])) e++;
+  return v.slice(s, e);
+}
+
+// onCtl does what a command asked of the open pages.
+function onCtl(e) {
+  const d = unquote(e.data), i = d.indexOf(' ');
+  const verb = i < 0 ? d : d.slice(0, i), arg = i < 0 ? '' : d.slice(i + 1);
+  if (verb === 'open') return open(arg, 0);
+  if (verb === 'preview') return showPreview(arg, true);
+  if (verb === 'put') return save();
+  if (verb === 'get' && st.path) return isDirty() ? say('Get: unsaved changes here; save or use reload', true) : reopen();
+  if (verb === 'pane') say('the Network pane arrives with T3.5');
+}
+
 async function startPreview() {
   const info = await (await check(await req('GET', '/api/info'))).text();
   pv.origin = (/^preview (\S+)$/m.exec(info) || [])[1] || '';
@@ -490,6 +525,7 @@ async function startPreview() {
   const es = new EventSource('/events');
   es.addEventListener('fs', (e) => onFS(e).catch((err) => say(err.message, true)));
   es.addEventListener('reload', (e) => { if (e.data === pv.sid) reloadPreview(); });
+  es.addEventListener('ctl', (e) => Promise.resolve(onCtl(e)).catch((err) => say(err.message, true)));
   ui.pv.addEventListener('load', syncScroll);
   ui.pvReload.addEventListener('click', reloadPreview);
 }
@@ -502,7 +538,12 @@ async function init() {
   ui.askLabel = $('#ask label');
   ui.askInput = $('#ask input');
   ui.askCancel = $('#ask .cancel');
-  for (const [k, id] of [['pv', 'pv'], ['pvPath', 'pv-path'], ['pvOpen', 'pv-open'], ['pvReload', 'pv-reload']]) ui[k] = document.getElementById(id);
+  for (const [k, id] of [['pv', 'pv'], ['pvPath', 'pv-path'], ['pvOpen', 'pv-open'], ['pvReload', 'pv-reload'], ['tag', 'tag'], ['errors', 'errors']]) ui[k] = document.getElementById(id);
+  ui.errText = $('#errors pre');
+  const tagRun = () => runTag(tagWord()).catch((err) => say(err.message, true));
+  ui.tag.addEventListener('dblclick', () => setTimeout(tagRun));
+  ui.tag.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); tagRun(); } });
+  ui.errors.addEventListener('click', (e) => { if (e.target.dataset.act === 'close-errors') ui.errors.hidden = true; });
 
   ui.tree.addEventListener('click', treeClick);
   ui.tools.addEventListener('click', action);

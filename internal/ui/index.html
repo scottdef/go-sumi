@@ -22,6 +22,8 @@
 <main id="panes">
   <nav id="tree-pane" class="pane" aria-label="Files"><ul id="tree" class="tree" data-path="."></ul></nav>
   <section id="edit-pane" class="pane" aria-label="Editor">
+    <div class="bar tagbar"><input id="tag" spellcheck="false" autocomplete="off" value="Get Put Preview Look Del New Rename Mem Help"
+      aria-label="Tag line: double-click a word, or select words and press Enter, to run them" title="Double-click a word, or select words and press Enter, to run them"></div>
     <div id="conflict" class="bar warn" hidden>Changed on disk —
       <button type="button" data-act="reload">reload</button> ·
       <button type="button" data-act="overwrite">overwrite</button> ·
@@ -32,6 +34,7 @@
       <pre id="gutter" aria-hidden="true"></pre>
       <textarea id="text" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" aria-label="File contents"></textarea>
     </div>
+    <div id="errors" hidden><div class="bar">+Errors <button type="button" data-act="close-errors">close</button></div><pre></pre></div>
     <div id="diff" hidden><div class="bar">disk (−) vs editor (+) <button type="button" data-act="close-diff">close</button></div><pre></pre></div>
   </section>
   <section id="preview" class="pane" aria-label="Preview">

@@ -70,7 +70,7 @@ func TestRunExitCodes(t *testing.T) {
 		{[]string{"frobnicate"}, 2, `unknown subcommand "frobnicate"`},
 		{[]string{"-bogus"}, 2, "usage:"},
 		{[]string{"tui"}, 2, "arrives in P4"},
-		{[]string{"ctl"}, 2, "arrives in P3"},
+		{[]string{"ctl"}, 2, "no command"},
 		{[]string{"version"}, 0, "synctest="},
 		{[]string{"sim", "-h"}, 0, "-clients"},
 		{[]string{"sim", "-nope"}, 2, ""},

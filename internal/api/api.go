@@ -82,6 +82,8 @@ func fail(w http.ResponseWriter, err error) {
 		var pe *fs.PathError
 		if errors.As(err, &pe) {
 			msg = pe.Err.Error() + ": " + pe.Path
+		} else {
+			msg = err.Error()
 		}
 	}
 	http.Error(w, msg, code)
@@ -305,21 +307,80 @@ func gofmt(body io.Reader, n int64) (io.Reader, int64, bool, error) {
 	return bytes.NewReader(out), int64(len(out)), true, nil
 }
 
-func (a *API) mv(w http.ResponseWriter, r *http.Request) {
-	from, to := r.FormValue("from"), r.FormValue("to")
+// ErrRO is returned by every write under -ro.
+var ErrRO = fmt.Errorf("read-only: %w", fs.ErrPermission)
+
+func badPath(what string) error { return fmt.Errorf("bad %s: %w", what, fs.ErrInvalid) }
+
+// Move renames from to to, refusing to replace an existing to.
+func (a *API) Move(from, to string) error {
+	if a.RO {
+		return ErrRO
+	}
 	if from == "" || to == "" {
-		http.Error(w, "from and to required", http.StatusBadRequest)
-		return
+		return badPath("from or to")
 	}
 	if c, err := root.Clean(from); err != nil || c == "." {
-		http.Error(w, "bad from", http.StatusBadRequest)
-		return
+		return badPath("from")
 	}
 	if _, err := a.Root.Lstat(to); err == nil {
-		http.Error(w, "exists: "+to, http.StatusConflict) // os.Rename would replace it
-		return
+		return &fs.PathError{Op: "move", Path: to, Err: fs.ErrExist} // os.Rename would replace it
 	}
-	if err := a.Root.Rename(from, to); err != nil {
+	return a.Root.Rename(from, to)
+}
+
+// Mkdir makes p and its parents.
+func (a *API) Mkdir(p string) error {
+	if a.RO {
+		return ErrRO
+	}
+	if c, err := root.Clean(p); err != nil || c == "." {
+		return badPath("p")
+	}
+	return a.Root.MkdirAll(p, 0o755)
+}
+
+// Create makes an empty file p, which must not exist.
+func (a *API) Create(p string) error {
+	if a.RO {
+		return ErrRO
+	}
+	c, err := root.Clean(p)
+	if err != nil || c == "." || c == Trash || strings.HasPrefix(c, Trash+"/") {
+		return badPath("p")
+	}
+	if _, err := a.Root.Lstat(c); err == nil {
+		return &fs.PathError{Op: "create", Path: c, Err: fs.ErrExist}
+	}
+	return a.Root.WriteFrom(c, strings.NewReader(""), 0, 0o644)
+}
+
+// Trash moves p to .sumi-trash/<unix-ns>-<base>, so a delete can be
+// undone, and returns where it went.
+func (a *API) Trash(p string) (string, error) {
+	if a.RO {
+		return "", ErrRO
+	}
+	p, err := root.Clean(p)
+	if err != nil || p == "." || p == Trash || strings.HasPrefix(p, Trash+"/") {
+		return "", badPath("p")
+	}
+	if _, err := a.Root.Lstat(p); err != nil {
+		return "", err
+	}
+	if err := a.Root.MkdirAll(Trash, 0o755); err != nil {
+		return "", err
+	}
+	now := time.Now
+	if a.now != nil {
+		now = a.now
+	}
+	to := Trash + "/" + strconv.FormatInt(now().UnixNano(), 10) + "-" + path.Base(p)
+	return to, a.Root.Rename(p, to)
+}
+
+func (a *API) mv(w http.ResponseWriter, r *http.Request) {
+	if err := a.Move(r.FormValue("from"), r.FormValue("to")); err != nil {
 		fail(w, err)
 		return
 	}
@@ -327,39 +388,16 @@ func (a *API) mv(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) mkdir(w http.ResponseWriter, r *http.Request) {
-	p := r.FormValue("p")
-	if c, err := root.Clean(p); err != nil || c == "." {
-		http.Error(w, "bad p", http.StatusBadRequest)
-		return
-	}
-	if err := a.Root.MkdirAll(p, 0o755); err != nil {
+	if err := a.Mkdir(r.FormValue("p")); err != nil {
 		fail(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusCreated)
 }
 
-// trash moves p to .sumi-trash/<unix-ns>-<base>, so a delete can be undone.
 func (a *API) trash(w http.ResponseWriter, r *http.Request) {
-	p, err := root.Clean(r.FormValue("p"))
-	if err != nil || p == "." || p == Trash || strings.HasPrefix(p, Trash+"/") {
-		http.Error(w, "bad p", http.StatusBadRequest)
-		return
-	}
-	if _, err := a.Root.Lstat(p); err != nil {
-		fail(w, err)
-		return
-	}
-	if err := a.Root.MkdirAll(Trash, 0o755); err != nil {
-		fail(w, err)
-		return
-	}
-	now := time.Now
-	if a.now != nil {
-		now = a.now
-	}
-	to := Trash + "/" + strconv.FormatInt(now().UnixNano(), 10) + "-" + path.Base(p)
-	if err := a.Root.Rename(p, to); err != nil {
+	to, err := a.Trash(r.FormValue("p"))
+	if err != nil {
 		fail(w, err)
 		return
 	}
