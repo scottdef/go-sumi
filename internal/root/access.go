@@ -60,3 +60,8 @@ func IsEscape(err error) bool {
 	e := escape()
 	return e != nil && errors.Is(err, e)
 }
+
+// Dir is the tree's absolute directory, symlinks resolved. It is only for
+// OS facilities that take a path and never read or write through it (file
+// watchers); every file operation still goes through Root.
+func (t *Root) Dir() string { return t.dir }

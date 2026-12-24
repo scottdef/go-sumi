@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 and P1 are done (P1's browser checklist still needs two human runs). Next up: **T2.4**.
+**Status:** P0 and P1 are done (P1's browser checklist still needs two human runs). Next up: **T2.5**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -162,7 +162,7 @@ P1 gate status: binary 8.55 MiB ✓ · RSS gates ✓ · checklist: **open**. Onl
   - *Accept:* golden-file tests per language; FuzzHighlight.
   - *Notes:* Go goes through `go/scanner`; span ends come from the source bytes, so CRLF in comments and raw strings survives. js, css, html, json, sh, py and c share one table-driven lexer (`lex.go`): line and block comments, per-language quotes with multiline and no-escape rules, Python triple quotes, C directives, CSS @rules and !important, and HTML that highlights only inside tags. Unknown languages are escaped only. 8 golden files (`-update` rewrites them) and 14 class spot checks pass. FuzzHighlight's invariant: with the spans removed and the text unescaped you get the source back, spans never nest, and no raw `<` remains. 60 s: 6.08M executions, no failures. 1 MiB: Go 15 ms (68 MB/s), JS 23 ms (45 MB/s, 1 alloc).
 
-- [ ] **T2.4 `internal/watch` + SSE hub.**
+- [x] **T2.4 `internal/watch` + SSE hub.**
   - *Do:*
     - watchers: `watch_linux.go` (inotify), `watch_bsd.go` (kqueue, bounded set, raise `RLIMIT_NOFILE`), `watch_windows.go` (`ReadDirectoryChanges`), `watch_poll.go` (1 s stat poll; Plan 9 and fallback);
     - events go through `hub.Coalesce(50ms)` and out as SSE `GET /events` (`event: fs`, `data: <path>`).
@@ -170,6 +170,7 @@ P1 gate status: binary 8.55 MiB ✓ · RSS gates ✓ · checklist: **open**. Onl
     - a poll-watcher bubble test: a change is seen at exactly the next 1 s tick;
     - an SSE hub bubble test with three subscribers, one of them slow: the slow one is dropped after a full 64-event buffer and the others are unaffected;
     - a Linux inotify integration test.
+  - *Notes:* `watch.New` picks a backend: inotify (one watch per directory; new and renamed directories are re-watched under their new paths; ENOSPC warns and stops adding), kqueue (bounded to min(4096, RLIMIT_NOFILE/2) fds, directories first; the soft limit is raised; directory writes are diffed against the last scan, so atomic saves re-watch the file), ReadDirectoryChangesW (one recursive handle; Close retries CancelIoEx), or the 1 s poll (Plan 9 and fallback; snapshot capped at 20k paths, about 1.6 MiB). `.git`/`.hg`/`.svn`/`.sumi-trash` are skipped, and "." means reload everything. `hub.Hub` fans out with 64-event buffers; a full buffer drops the subscriber, whose stream then ends with `data: .`. `GET /events` is `retry: 1000`, then `event: fs` / `data: <path>`, quoted as in /api/ls. Tests: exact poll tick (+1 s, also after an hour of quiet), 3-subscriber drop at event 65 while the fast subscribers get all 65, real-inotify integration. kqueue and Windows: `go vet` clean for darwin/freebsd/openbsd/netbsd/dragonfly/windows, but they have not run on those systems (CI matrix or a human). Added `root.Dir()`, for watcher paths only. Not yet wired in (that is T2.5).
 
 - [ ] **T2.5 Split view + live reload.**
   - *Do:*
