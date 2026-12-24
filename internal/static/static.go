@@ -47,9 +47,9 @@ type entry struct {
 	Dir               bool
 }
 
-// hidden: dotfiles (.git, .env, .sumi-trash) are not served, because serve
+// Hidden: dotfiles (.git, .env, .sumi-trash) are not served, because serve
 // is the one command that may face the LAN. .well-known is the exception.
-func hidden(name string) bool {
+func Hidden(name string) bool {
 	for _, el := range strings.Split(name, "/") {
 		if strings.HasPrefix(el, ".") && el != "." && el != ".well-known" {
 			return true
@@ -92,7 +92,7 @@ func Handler(r *root.Root, addr string, spa bool) http.Handler {
 			http.Error(w, "bad path", http.StatusBadRequest)
 			return
 		}
-		if hidden(name) {
+		if Hidden(name) {
 			http.NotFound(w, req)
 			return
 		}
@@ -149,7 +149,7 @@ func list(w http.ResponseWriter, req *http.Request, r *root.Root, name string) {
 		Entries []entry
 	}{Path: "/" + strings.TrimPrefix(name+"/", "./"), Up: name != "."}
 	for _, e := range es {
-		if hidden(e.Name()) {
+		if Hidden(e.Name()) {
 			continue
 		}
 		fi, err := r.Stat(path.Join(name, e.Name())) // follow links, inside the tree only

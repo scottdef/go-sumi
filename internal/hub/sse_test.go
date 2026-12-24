@@ -13,7 +13,7 @@ func TestHubSlowSubscriber(t *testing.T) {
 	synctest.Run(func() {
 		h := New()
 		slow := h.Subscribe()
-		type res struct{ got []string }
+		type res struct{ got []Event }
 		done := make(chan res, 2)
 		for range 2 {
 			s := h.Subscribe()

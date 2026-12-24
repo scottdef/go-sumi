@@ -14,24 +14,33 @@ import (
 // cheaper than letting one stalled tab hold memory for all.
 const Buffer = 64
 
-// Sub is one subscriber. C carries paths; Gone closes when the hub drops it.
+// Event is one server-sent event: "fs" with a changed path, or "reload"
+// with the preview session that should reload.
+type Event struct{ Name, Data string }
+
+// Sub is one subscriber. C carries events; Gone closes when the hub drops it.
 type Sub struct {
-	C    <-chan string
+	C    <-chan Event
 	Gone <-chan struct{}
-	c    chan string
+	c    chan Event
 	gone chan struct{}
 }
 
-// Hub fans paths out to subscribers without ever blocking the publisher.
+// Hub fans events out to subscribers without ever blocking the publisher.
 type Hub struct {
-	mu   sync.Mutex
-	subs map[*Sub]struct{}
+	mu     sync.Mutex
+	subs   map[*Sub]struct{}
+	closed chan struct{}
+	once   sync.Once
 }
 
-func New() *Hub { return &Hub{subs: map[*Sub]struct{}{}} }
+func New() *Hub { return &Hub{subs: map[*Sub]struct{}{}, closed: make(chan struct{})} }
+
+// Close ends every stream, so shutdown need not wait out open pages.
+func (h *Hub) Close() { h.once.Do(func() { close(h.closed) }) }
 
 func (h *Hub) Subscribe() *Sub {
-	c, gone := make(chan string, Buffer), make(chan struct{})
+	c, gone := make(chan Event, Buffer), make(chan struct{})
 	s := &Sub{C: c, Gone: gone, c: c, gone: gone}
 	h.mu.Lock()
 	h.subs[s] = struct{}{}
@@ -54,9 +63,12 @@ func (h *Hub) Len() int {
 	return len(h.subs)
 }
 
-// Publish offers p to every subscriber. One whose buffer is full is dropped.
+// Publish sends an "fs" event for path p.
+func (h *Hub) Publish(p string) { h.Send(Event{"fs", p}) }
+
+// Send offers e to every subscriber. One whose buffer is full is dropped.
 // The lock is not held across the sends.
-func (h *Hub) Publish(p string) {
+func (h *Hub) Send(e Event) {
 	h.mu.Lock()
 	subs := make([]*Sub, 0, len(h.subs))
 	for s := range h.subs {
@@ -65,7 +77,7 @@ func (h *Hub) Publish(p string) {
 	h.mu.Unlock()
 	for _, s := range subs {
 		select {
-		case s.c <- p:
+		case s.c <- e:
 		default:
 			h.drop(s)
 		}
@@ -101,8 +113,9 @@ func Quote(n string) string {
 }
 
 // ServeHTTP is GET /events: a text/event-stream of "event: fs" with the
-// changed path as data. When the hub drops this client it sends the path
-// "." (everything) and ends; EventSource reconnects after retry.
+// changed path as data, and "event: reload" with a preview session. When
+// the hub drops this client it sends the path "." (everything) and ends;
+// EventSource reconnects after retry.
 func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
@@ -122,13 +135,15 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	for {
 		select {
-		case p := <-s.C:
-			if writeEvent(w, p) != nil || rc.Flush() != nil {
+		case e := <-s.C:
+			if writeEvent(w, e) != nil || rc.Flush() != nil {
 				return
 			}
 		case <-s.Gone:
-			writeEvent(w, ".")
+			writeEvent(w, Event{"fs", "."})
 			rc.Flush()
+			return
+		case <-h.closed:
 			return
 		case <-r.Context().Done():
 			return
@@ -136,7 +151,7 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func writeEvent(w io.Writer, p string) error {
-	_, err := io.WriteString(w, "event: fs\ndata: "+Quote(p)+"\n\n")
+func writeEvent(w io.Writer, e Event) error {
+	_, err := io.WriteString(w, "event: "+e.Name+"\ndata: "+Quote(e.Data)+"\n\n")
 	return err
 }

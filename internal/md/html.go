@@ -100,12 +100,18 @@ func (r *renderer) block(n *node) {
 	case kCode:
 		r.cr()
 		r.open("pre", n)
+		lang := ""
 		if f := strings.Fields(n.info); len(f) > 0 {
-			r.open("code", nil, "class", "language-"+f[0])
+			lang = f[0]
+			r.open("code", nil, "class", "language-"+lang)
 		} else {
 			r.open("code", nil)
 		}
-		r.out(n.literal)
+		if h, ok := r.highlight(lang, n.literal); ok {
+			r.lit(h)
+		} else {
+			r.out(n.literal)
+		}
 		r.close("code")
 		r.close("pre")
 		r.cr()
@@ -158,6 +164,13 @@ func (r *renderer) block(n *node) {
 	case kTable:
 		r.table(n)
 	}
+}
+
+func (r *renderer) highlight(lang, code string) (string, bool) {
+	if r.opt.Highlight == nil || lang == "" || r.noTags > 0 {
+		return "", false
+	}
+	return r.opt.Highlight(lang, code)
 }
 
 func (r *renderer) children(n *node) {

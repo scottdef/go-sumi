@@ -3,10 +3,12 @@
 package api
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/format"
 	"io"
 	"io/fs"
 	"net/http"
@@ -238,8 +240,25 @@ func (a *API) put(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such file; send If-None-Match: * to create it", http.StatusPreconditionFailed)
 		return
 	}
-	body := http.MaxBytesReader(w, r.Body, limit)
-	if err := a.Root.WriteFrom(p, body, r.ContentLength, perm); err != nil {
+	var body io.Reader = http.MaxBytesReader(w, r.Body, limit)
+	n := r.ContentLength
+	if strings.HasSuffix(p, ".go") {
+		var formatted bool
+		var err error
+		if body, n, formatted, err = gofmt(body, n); err != nil {
+			var tooBig *http.MaxBytesError
+			if errors.As(err, &tooBig) {
+				http.Error(w, "body over "+strconv.FormatInt(limit>>20, 10)+" MiB", http.StatusRequestEntityTooLarge)
+				return
+			}
+			http.Error(w, "reading body: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		if formatted {
+			w.Header().Set("X-Sumi-Gofmt", "1") // the UI reloads what it saved
+		}
+	}
+	if err := a.Root.WriteFrom(p, body, n, perm); err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
 			http.Error(w, "body over "+strconv.FormatInt(limit>>20, 10)+" MiB", http.StatusRequestEntityTooLarge)
@@ -259,6 +278,31 @@ func (a *API) put(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// MaxGofmt is the largest Go file formatted on save. go/format needs the
+// whole source in memory, so anything bigger is saved as sent.
+const MaxGofmt = 1 << 20
+
+// gofmt buffers up to MaxGofmt bytes of body and, if that is all of it and
+// it parses, returns the formatted source. Otherwise the bytes read so far
+// are stitched back in front of the rest, unchanged.
+func gofmt(body io.Reader, n int64) (io.Reader, int64, bool, error) {
+	if n > MaxGofmt {
+		return body, n, false, nil
+	}
+	src, err := io.ReadAll(io.LimitReader(body, MaxGofmt+1))
+	if err != nil {
+		return nil, 0, false, err
+	}
+	if len(src) > MaxGofmt {
+		return io.MultiReader(bytes.NewReader(src), body), n, false, nil
+	}
+	out, err := format.Source(src)
+	if err != nil || bytes.Equal(out, src) {
+		return bytes.NewReader(src), int64(len(src)), false, nil // doesn't parse: saved as typed
+	}
+	return bytes.NewReader(out), int64(len(out)), true, nil
 }
 
 func (a *API) mv(w http.ResponseWriter, r *http.Request) {

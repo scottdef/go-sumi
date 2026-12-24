@@ -66,6 +66,20 @@ func TestOptions(t *testing.T) {
 	}
 }
 
+func TestHighlightHook(t *testing.T) {
+	hl := func(lang, code string) (string, bool) {
+		if lang != "go" {
+			return "", false
+		}
+		return "<b>" + strings.TrimSpace(code) + "</b>\n", true
+	}
+	got := String("```go\nx\n```\n```sh\n<y>\n```\n", Options{Highlight: hl})
+	want := "<pre><code class=\"language-go\"><b>x</b>\n</code></pre>\n<pre><code class=\"language-sh\">&lt;y&gt;\n</code></pre>\n"
+	if got != want {
+		t.Fatalf("%q", got)
+	}
+}
+
 // Definitions may come after their use: the first pass collects them.
 func TestRefsAfterUse(t *testing.T) {
 	got := String("[a] and [b][]\n\n[a]: /one\n[b]: /two \"T\"\n[a]: /ignored\n", Options{})

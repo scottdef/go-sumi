@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 and P1 are done (P1's browser checklist still needs two human runs). Next up: **T2.5**.
+**Status:** P0, P1 and P2 are done (the browser checklist, now including P2, still needs two human runs). Next up: **T3.1**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -172,13 +172,18 @@ P1 gate status: binary 8.55 MiB ✓ · RSS gates ✓ · checklist: **open**. Onl
     - a Linux inotify integration test.
   - *Notes:* `watch.New` picks a backend: inotify (one watch per directory; new and renamed directories are re-watched under their new paths; ENOSPC warns and stops adding), kqueue (bounded to min(4096, RLIMIT_NOFILE/2) fds, directories first; the soft limit is raised; directory writes are diffed against the last scan, so atomic saves re-watch the file), ReadDirectoryChangesW (one recursive handle; Close retries CancelIoEx), or the 1 s poll (Plan 9 and fallback; snapshot capped at 20k paths, about 1.6 MiB). `.git`/`.hg`/`.svn`/`.sumi-trash` are skipped, and "." means reload everything. `hub.Hub` fans out with 64-event buffers; a full buffer drops the subscriber, whose stream then ends with `data: .`. `GET /events` is `retry: 1000`, then `event: fs` / `data: <path>`, quoted as in /api/ls. Tests: exact poll tick (+1 s, also after an hour of quiet), 3-subscriber drop at event 65 while the fast subscribers get all 65, real-inotify integration. kqueue and Windows: `go vet` clean for darwin/freebsd/openbsd/netbsd/dragonfly/windows, but they have not run on those systems (CI matrix or a human). Added `root.Dir()`, for watcher paths only. Not yet wired in (that is T2.5).
 
-- [ ] **T2.5 Split view + live reload.**
+- [x] **T2.5 Split view + live reload.**
   - *Do:*
     - the UI's preview iframe (sandbox per §5.4), resizable;
     - reload when a change hits the loaded set;
     - `.md` opens as `?render` with scroll sync over `postMessage`;
     - Go files are gofmt'd on save (`go/format`) in the PUT handler when the path ends in `.go` and the source parses.
   - *Accept:* an end-to-end timing test where a save → `fs` event → reload decision takes ≤ 100 ms on 2 cores; an ES-module demo page (in `testdata/site/`) runs in the headless smoke test.
+  - *Notes:* the workbench runs two loopback servers, the UI (:P) and the preview origin (:Q, from T2.1), plus one watcher. Pipeline: `watch.New` → `hub.Coalesce(50ms)` → `workbench.Relay`, which sends `fs <path>` for each path and `reload <sid>` for each session whose loaded set contains a changed path ("." reloads all). `GET /events` sits behind guard, which EventSource passes with the cookie alone; `hub.Close` on shutdown, so open streams don't hold Ctrl-C. `GET /api/info` (text) gives the preview origin. The UI CSP gains `frame-src <preview origin>`, as ui.go had planned. Preview: `<file>.md?render` streams md.Render (Lines on, fences highlighted via `hl`) between two html/template halves; `/.sumi/md.{css,js}` are served from embed and kept out of loaded sets; md.js takes scroll messages only from the UI origin. gofmt-on-save: `.go` bodies up to 1 MiB (`api.MaxGofmt`) are buffered, formatted if they parse, and answered with `X-Sumi-Gofmt: 1`; anything larger streams as before. UI: sumi.js 536 lines. A sandboxed iframe follows .md/.html files, the editor pane resizes with its corner handle, and reload is on a matching sid; scroll sync posts the editor's top line; an open file that changes on disk reloads if clean and shows the conflict bar if dirty. **Timing** (GOMAXPROCS=2, 20 saves): saved → reload median 48.5 ms, worst 50.7 ms, even with the whole suite running alongside. Alone, PUT start → reload worst 52 ms. Under the suite's disk load the fsync'd PUT alone reached 114 ms, so the gate starts at the 204 (PLAN §7: "≤ 100 ms after save"). `testdata/site/` holds the ES-module demo (a 3-module chain) and a README; smoke.sh checks it over curl and, with chromium, runs it headless (SKIP here). Headless Firefox 136 over Marionette ran it inside the sandboxed iframe: the modules ran; parent and top access give SecurityError; fetch to the UI API (read, or PUT with X-Sumi) fails; a no-cors POST is refused by guard (nothing written). Editing lib/words.js on disk reloaded the page; md render, scroll sync (editor line 121 → `h2 data-line=121` at the top), gofmt and the external-change reload all worked. Sizes: linux/amd64 9.30 MiB (go/format, md and hl linked). RSS gate: idle 8.1 MiB, peak 11.7 MiB, idle CPU 0 ticks.
+
+Phase gate P2: Markdown edits show ≤ 100 ms after save on 2 cores; an ES-module page runs; peak RSS ≤ 24 MiB.
+
+P2 gate status: save → reload 50.7 ms worst ✓ · ES-module page runs ✓ (headless Firefox over Marionette; the chromium smoke step SKIPs here) · peak RSS 11.7 MiB ✓. Open: the P2 section of `docs/CHECKLIST.md` needs human runs, and the kqueue and ReadDirectoryChangesW watchers have not run on macOS, BSD or Windows.
 
 ---
 

@@ -26,7 +26,9 @@ const (
 
 type Preview struct {
 	h    http.Handler
+	root *root.Root
 	addr string // 127.0.0.1:Q
+	ui   string // http://127.0.0.1:P, the only origin md.js takes messages from
 	csp  string
 
 	mu    sync.Mutex
@@ -38,7 +40,9 @@ type Preview struct {
 // ui ("http://127.0.0.1:P").
 func New(r *root.Root, addr, ui string) *Preview {
 	p := &Preview{
+		root: r,
 		addr: addr,
+		ui:   ui,
 		csp:  "frame-ancestors " + ui,
 		sets: map[string][]string{},
 	}
@@ -54,7 +58,15 @@ func (p *Preview) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-store")
 	h.Set("Referrer-Policy", "same-origin") // subresources tell us their page; nothing leaks out
 	rec := &recorder{ResponseWriter: w, code: http.StatusOK, csp: p.csp}
-	p.h.ServeHTTP(rec, r)
+	switch {
+	case strings.HasPrefix(r.URL.Path, Assets):
+		p.asset(rec, r)
+		return // sumi's own files: never part of a page's loaded set
+	case r.URL.Query().Has("render") && isMarkdown(r.URL.Path):
+		p.markdown(rec, r)
+	default:
+		p.h.ServeHTTP(rec, r)
+	}
 	if rec.code < 400 && (r.Method == http.MethodGet || r.Method == http.MethodHead) && r.Host == p.addr {
 		p.track(r, rec.Header().Get("Content-Type"))
 	}
@@ -158,6 +170,13 @@ func (p *Preview) Loaded(sid string) []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return slices.Clone(p.sets[sid])
+}
+
+// Sessions lists the sessions with a page, for an "everything changed" event.
+func (p *Preview) Sessions() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Clone(p.order)
 }
 
 // Affected returns the sessions whose current page loaded any of changed.

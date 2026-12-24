@@ -70,6 +70,25 @@ func TestServeHTTP(t *testing.T) {
 		t.Fatal("stream continued after the drop")
 	}
 
+	// Close ends open streams at once.
+	resp2, err := http.Get(srv.URL + "/events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	br = bufio.NewReader(resp2.Body)
+	if got := read(); got != "retry: 1000\n" {
+		t.Fatalf("first frame %q", got)
+	}
+	h.Send(Event{"reload", "s1"})
+	if got := read(); got != "event: reload\ndata: s1\n" {
+		t.Fatalf("reload frame %q", got)
+	}
+	h.Close()
+	if _, err := br.ReadString('\n'); err == nil {
+		t.Fatal("stream continued after Close")
+	}
+	resp2.Body.Close()
+
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("POST", "/events", nil))
 	if w.Code != 405 {

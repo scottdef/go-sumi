@@ -1,4 +1,4 @@
-// sumi.js — the workbench UI: tree, editor, If-Match saves, rename, trash.
+// sumi.js — the workbench UI: tree, editor, If-Match saves, rename, trash, live preview.
 // Plain JS, no framework, no build step. Budget: 600 lines (ui_test.go).
 'use strict';
 
@@ -23,6 +23,7 @@ const st = {
   sel: '.', // selected tree node
   selType: 'd',
 };
+const pv = { origin: '', sid: '', path: null, md: false }; // the preview frame (§5.4)
 
 // ---- server
 
@@ -220,6 +221,7 @@ async function open(p, size) {
   title();
   mark();
   history.replaceState(null, '', '#' + encodeURIComponent(p));
+  showPreview(p);
   say('opened ' + p);
   ui.text.focus();
 }
@@ -288,8 +290,9 @@ async function save(etag) {
   st.etag = r.headers.get('ETag');
   st.base = ui.text.value;
   hideConflict();
+  if (r.headers.get('X-Sumi-Gofmt')) await reopen();
   title();
-  say('saved ' + st.path);
+  say((r.headers.get('X-Sumi-Gofmt') ? 'saved and gofmt\'d ' : 'saved ') + st.path);
   refresh(dirOf(st.path)).catch(() => {});
 }
 
@@ -415,6 +418,82 @@ function closeFile() {
   history.replaceState(null, '', location.pathname);
 }
 
+// ---- preview and live reload: the frame is the read-only preview origin;
+// the server tells us when a file the frame's page loaded has changed.
+
+const MD = /\.(md|markdown)$/i;
+const previewURL = (p, sid) => pv.origin + '/' + encPath(p) + (MD.test(p) ? '?render' : '') + (sid ? (MD.test(p) ? '&' : '?') + '_sumi=' + sid : '');
+
+// showPreview follows .md and .html files; any other file keeps the page
+// that may be loading it in view.
+function showPreview(p) {
+  if (!pv.origin || p === pv.path || !/\.(md|markdown|html?)$/i.test(p)) return;
+  pv.path = p;
+  pv.md = MD.test(p);
+  ui.pvPath.textContent = p;
+  ui.pvOpen.href = previewURL(p);
+  ui.pvOpen.hidden = false;
+  ui.pv.src = previewURL(p, pv.sid);
+}
+
+function reloadPreview() {
+  if (pv.path) ui.pv.src = previewURL(pv.path, pv.sid); // a fresh navigation restarts the loaded set
+}
+
+// syncScroll posts the editor's top line to a Markdown preview of the same file.
+let syncQueued = false;
+function syncScroll() {
+  if (!pv.md || pv.path !== st.path || syncQueued) return;
+  syncQueued = true;
+  requestAnimationFrame(() => {
+    syncQueued = false;
+    const lh = parseFloat(getComputedStyle(ui.text).lineHeight) || 19.5;
+    if (ui.pv.contentWindow) ui.pv.contentWindow.postMessage({ sumiLine: Math.floor(ui.text.scrollTop / lh) + 1 }, pv.origin);
+  });
+}
+
+// reopen loads the open file again, keeping the scroll and the caret.
+async function reopen() {
+  const top = ui.text.scrollTop, pos = ui.text.selectionStart;
+  st.base = ui.text.value;
+  await open(st.path, 0);
+  ui.text.scrollTop = top;
+  ui.text.selectionStart = ui.text.selectionEnd = Math.min(pos, ui.text.value.length);
+}
+
+// A path in an event is Go-quoted when it holds spaces or control characters.
+const unquote = (d) => { try { return d.startsWith('"') ? JSON.parse(d) : d; } catch { return d; } };
+
+const stale = new Set();
+let staleTimer = 0;
+async function onFS(e) {
+  const p = unquote(e.data);
+  stale.add(p === '.' ? '.' : dirOf(p));
+  clearTimeout(staleTimer);
+  staleTimer = setTimeout(() => { for (const d of stale) refresh(d).catch(() => {}); stale.clear(); }, 100);
+  if (!st.path || (p !== st.path && p !== '.')) return;
+  const etag = (await req('HEAD', fileURL(st.path))).headers.get('ETag');
+  if (!etag || etag === st.etag) return; // our own save
+  if (isDirty()) {
+    st.disk = etag;
+    ui.conflict.hidden = false;
+    return say('changed on disk while you were editing', true);
+  }
+  await reopen();
+  say('reloaded ' + st.path + ': changed on disk');
+}
+
+async function startPreview() {
+  const info = await (await check(await req('GET', '/api/info'))).text();
+  pv.origin = (/^preview (\S+)$/m.exec(info) || [])[1] || '';
+  pv.sid = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const es = new EventSource('/events');
+  es.addEventListener('fs', (e) => onFS(e).catch((err) => say(err.message, true)));
+  es.addEventListener('reload', (e) => { if (e.data === pv.sid) reloadPreview(); });
+  ui.pv.addEventListener('load', syncScroll);
+  ui.pvReload.addEventListener('click', reloadPreview);
+}
+
 // ---- start
 
 async function init() {
@@ -423,13 +502,14 @@ async function init() {
   ui.askLabel = $('#ask label');
   ui.askInput = $('#ask input');
   ui.askCancel = $('#ask .cancel');
+  for (const [k, id] of [['pv', 'pv'], ['pvPath', 'pv-path'], ['pvOpen', 'pv-open'], ['pvReload', 'pv-reload']]) ui[k] = document.getElementById(id);
 
   ui.tree.addEventListener('click', treeClick);
   ui.tools.addEventListener('click', action);
   ui.conflict.addEventListener('click', conflictAction);
   ui.diff.addEventListener('click', conflictAction);
   ui.text.addEventListener('input', edited);
-  ui.text.addEventListener('scroll', () => { ui.gutter.scrollTop = ui.text.scrollTop; });
+  ui.text.addEventListener('scroll', () => { ui.gutter.scrollTop = ui.text.scrollTop; syncScroll(); });
   ui.text.addEventListener('keydown', onKey);
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 's') {
@@ -442,6 +522,7 @@ async function init() {
   gutter();
   title();
   try {
+    await startPreview();
     await fill(ui.tree, '.');
     const want = decodeURIComponent(location.hash.slice(1));
     if (want) await open(want, 0);
@@ -452,4 +533,4 @@ async function init() {
 }
 
 if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', init);
-if (typeof module !== 'undefined') module.exports = { lineDiff, indentLines, sortEntries, join, dirOf };
+if (typeof module !== 'undefined') module.exports = { lineDiff, indentLines, sortEntries, join, dirOf, unquote, previewURL, pv };

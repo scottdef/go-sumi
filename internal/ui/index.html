@@ -34,8 +34,13 @@
     </div>
     <div id="diff" hidden><div class="bar">disk (−) vs editor (+) <button type="button" data-act="close-diff">close</button></div><pre></pre></div>
   </section>
-  <section id="preview" class="pane" aria-label="Preview"><p class="placeholder">Preview arrives in P2.</p></section>
+  <section id="preview" class="pane" aria-label="Preview">
+    <div class="bar"><span id="pv-path">no preview: open a .md or .html file</span>
+      <button type="button" id="pv-reload" title="Reload the preview">reload</button>
+      <a id="pv-open" target="_blank" rel="noopener" hidden>open ↗</a></div>
+    <iframe id="pv" title="Preview" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"></iframe>
+  </section>
 </main>
-<footer id="status"><span id="file">no file</span><span id="msg"></span><span class="keys">Ctrl-S save · Tab / Shift-Tab indent</span></footer>
+<footer id="status"><span id="file">no file</span><span id="msg"></span><span class="keys">Ctrl-S save · Tab / Shift-Tab indent · the preview follows .md and .html files</span></footer>
 </body>
 </html>

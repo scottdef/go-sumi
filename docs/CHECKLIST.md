@@ -32,8 +32,22 @@ Record the browser, its version, the OS and the date at the bottom.
 
 ## Conflicts
 
-- [ ] Change the open file on disk (`echo x >> file`), then save in the browser: the conflict bar appears and nothing is written.
+- [ ] With unsaved edits, change the open file on disk (`echo x >> file`): the conflict bar appears within about a second, and saving writes nothing.
+- [ ] Without unsaved edits, the same change simply reloads the editor ("changed on disk"), keeping the scroll position.
 - [ ] **diff** shows disk (−) against editor (+). **overwrite** saves over the disk version. **reload** drops the edits and loads the disk version.
+
+## Preview (P2)
+
+Run sumi on a copy of `testdata/site/` for these.
+
+- [ ] Opening `index.html` shows it in the preview pane, and the line "Hello, sumi: three modules ran." proves the ES-module chain ran.
+- [ ] Editing `lib/words.js` (two imports deep) or `style.css`, in sumi or in another editor, reloads the preview within about 100 ms of the save.
+- [ ] Opening `README.md` shows it rendered: task boxes, a highlighted code block, and dark colours when the OS is in dark mode.
+- [ ] In a long Markdown file, scrolling the editor scrolls the preview to the same section.
+- [ ] Opening a `.css` or `.js` file keeps the last page in the preview.
+- [ ] The editor pane resizes with its corner handle, and **open ↗** opens the preview in its own tab.
+- [ ] Saving a badly formatted `.go` file reformats it ("saved and gofmt'd"); a `.go` file that doesn't parse is saved as typed.
+- [ ] In the preview's own console (pick the iframe's context), `parent.document` throws SecurityError, and `fetch(<UI origin>/api/ls)` fails.
 
 ## Security spot checks
 

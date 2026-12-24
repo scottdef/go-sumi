@@ -15,10 +15,19 @@ import (
 //go:embed index.html sumi.js sumi.css
 var files embed.FS
 
-// CSP keeps the UI to its own scripts and styles. P2 adds the preview
-// origin to frame-src.
-const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+// csp keeps the UI to its own scripts and styles; the only frame it may
+// hold is the preview origin.
+const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
 	"connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+// CSP is the UI page's policy when preview is its preview origin
+// ("http://127.0.0.1:Q"); with none, frames fall back to 'self'.
+func CSP(preview string) string {
+	if preview == "" {
+		return csp
+	}
+	return csp + "; frame-src " + preview
+}
 
 type asset struct {
 	body []byte
@@ -40,7 +49,8 @@ var assets = func() map[string]asset {
 
 // Handler serves GET and HEAD for /, /sumi.js and /sumi.css. Mount it
 // behind guard.Wrap like every other UI route.
-func Handler() http.Handler {
+func Handler(preview string) http.Handler {
+	policy := CSP(preview)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := map[string]string{"/": "index.html", "/sumi.js": "sumi.js", "/sumi.css": "sumi.css"}[r.URL.Path]
 		if name == "" {
@@ -60,7 +70,7 @@ func Handler() http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		if name == "index.html" {
-			h.Set("Content-Security-Policy", CSP)
+			h.Set("Content-Security-Policy", policy)
 		}
 		http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(a.body))
 	})

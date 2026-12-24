@@ -1,6 +1,6 @@
 // check.js — unit checks for sumi.js's pure helpers; run by scripts/smoke.sh when node is on PATH.
 'use strict';
-const { lineDiff, indentLines, sortEntries, join, dirOf } = require('../sumi.js');
+const { lineDiff, indentLines, sortEntries, join, dirOf, unquote, previewURL, pv } = require('../sumi.js');
 let failed = 0;
 const eq = (got, want, what) => {
   if (JSON.stringify(got) !== JSON.stringify(want)) {
@@ -20,5 +20,9 @@ eq(indentLines('ab\ncd\n', 0, 3, false).text, '\tab\ncd\n', 'a selection ending 
 eq(indentLines('ab\ncd', 4, 4, true).text, 'ab\ncd', 'outdent with nothing to remove');
 eq(sortEntries([{ name: 'b', type: 'f' }, { name: 'z', type: 'd' }, { name: 'a', type: 'f' }]).map((e) => e.name), ['z', 'a', 'b'], 'directories first');
 eq([join('.', 'a'), join('x', 'a'), dirOf('a'), dirOf('x/y/a')], ['a', 'x/a', '.', 'x/y'], 'paths');
+eq([unquote('a/b.md'), unquote('"has space.md"'), unquote('"new\\nline"'), unquote('"bad\\x01"')], ['a/b.md', 'has space.md', 'new\nline', '"bad\\x01"'], 'event paths');
+pv.origin = 'http://127.0.0.1:9';
+eq([previewURL('d/a b.md', 's1'), previewURL('x.html', 's1'), previewURL('a.md')],
+  ['http://127.0.0.1:9/d/a%20b.md?render&_sumi=s1', 'http://127.0.0.1:9/x.html?_sumi=s1', 'http://127.0.0.1:9/a.md?render'], 'preview URLs');
 console.log(failed ? failed + ' check(s) failed' : 'sumi.js checks ok');
 process.exitCode = failed ? 1 : 0;

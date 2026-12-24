@@ -13,6 +13,10 @@ import (
 type Options struct {
 	Lines bool // data-line="N" on block elements, for scroll sync
 	Safe  bool // omit raw HTML and javascript:-style link schemes
+	// Highlight, if set, renders a fenced block's code for its language
+	// (the info string's first word) as HTML, or reports false to fall
+	// back to escaped text.
+	Highlight func(lang, code string) (html string, ok bool)
 }
 
 // MaxLine bounds one source line; a longer one is an error, not a big allocation.
