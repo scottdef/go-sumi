@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 is done (the seed). Next up: **T1.3**.
+**Status:** P0 is done (the seed). Next up: **T1.4**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -53,7 +53,7 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
   - *Accept:* a test for every entry; verify.sh's `mime`-import check passes.
   - *Notes:* 47 extensions; `IsText` added for the editor. Binary unchanged (not linked yet).
 
-- [ ] **T1.3 `internal/server`: hardened http.Server.**
+- [x] **T1.3 `internal/server`: hardened http.Server.**
   - *Do:*
     - `New(h http.Handler) *http.Server` with `ReadHeaderTimeout` 10 s, `ReadTimeout` 0 (saves can be slow), `WriteTimeout` 0 (SSE), `IdleTimeout` 60 s, `MaxHeaderBytes` 8 KiB, and `ErrorLog` sent to stderr with a prefix;
     - `Listen() (net.Listener, addr string)` on `127.0.0.1:0`.
@@ -62,6 +62,7 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
     - an idle keep-alive connection is closed at **exactly** 60 s;
     - an 8 KiB+1 header gets a 431.
   - *Risk:* this relies on `net.Pipe` deadlines firing on the fake clock. If they don't, record it in Notes and fall back to wall-clock tests with tolerances.
+  - *Notes:* net.Pipe deadlines do fire on the fake clock: cut-offs at exactly 10 s and 60 s. net/http answers a half request line with a 400 before closing. Go lets headers run to MaxHeaderBytes + 4096 (bufio slop) before a 431, so the field is set to 4 KiB for an effective 8 KiB limit.
 
 - [ ] **T1.4 Session handshake.**
   - *Files:* `internal/session`.
