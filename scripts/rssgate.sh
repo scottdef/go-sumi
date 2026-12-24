@@ -2,7 +2,8 @@
 # rssgate.sh — memory and idle-CPU gates for the workbench (Linux; PLAN §1, §9).
 #   1. start sumi on a temp tree holding a 100 MiB sparse file
 #   2. VmRSS after 1 s idle                                   ≤ IDLE_KIB (12 MiB)
-#   3. 200 mixed requests (ls, GET, PUT, ETag conflicts), then 8 parallel GETs of the 100 MiB file
+#   3. 200 mixed requests (ls, GET, PUT, ETag conflicts), then 8 parallel GETs of the 100 MiB file,
+#      then a search across 100 MiB of text (T3.2)
 #   4. VmHWM                                                  ≤ PEAK_KIB (24 MiB)
 #   5. CPU over 10 s idle                                     ≤ 1 tick
 # Builds its own binary with the release flags, so a stale dist/ is never gated.
@@ -21,6 +22,12 @@ mkdir -p "$tmp/tree/docs"
 truncate -s 100M "$tmp/tree/big.bin"
 printf '# notes\n' > "$tmp/tree/docs/notes.md"
 for i in $(seq 20); do printf 'file %d\n' "$i" > "$tmp/tree/docs/f$i.txt"; done
+mkdir -p "$tmp/tree/text"
+for i in $(seq 25); do # 25 × 4 MiB of text, one needle in each (yes | head ends in SIGPIPE: hence || true)
+  { yes 'the quick brown fox jumps over the lazy dog, again and again 0123456789' | head -c 2M || true
+    printf 'needle %d is here\n' "$i"
+    yes 'pack my box with five dozen liquor jugs, and then some more of them 9876543210' | head -c 2M || true; } > "$tmp/tree/text/t$i.txt"
+done
 
 "$bin" -no-open "$tmp/tree" > "$tmp/out" 2>&1 &
 pid=$!
@@ -63,6 +70,11 @@ echo "ok   200 mixed requests          (ls · GET · PUT 204 · PUT 412, ×50)"
 for _ in $(seq 8); do c -o /dev/null "$base/f/big.bin" & done
 wait $(jobs -p | grep -v "^$pid$") 2>/dev/null || true
 echo "ok   8 parallel GETs of 100 MiB"
+t0=$(date +%s%N)
+found=$(c "$base/api/search?q=needle%20%5B0-9%5D%2B" | tee "$tmp/search" | grep -c 'needle [0-9]* is here' || true)
+ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+[[ $found == 25 ]] || { echo "rssgate: search found $found of 25 needles:"; tail -3 "$tmp/search"; exit 1; }
+echo "ok   search of 100 MiB of text    25/25 needles in ${ms} ms ($(tail -1 "$tmp/search"))"
 gate "peak VmHWM" "$(kib VmHWM)" $PEAK_KIB KiB
 gate "VmRSS after load" "$(kib VmRSS)" $PEAK_KIB KiB
 

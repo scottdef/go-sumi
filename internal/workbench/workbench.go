@@ -20,6 +20,7 @@ import (
 	"sumi/internal/launch"
 	"sumi/internal/preview"
 	"sumi/internal/root"
+	"sumi/internal/search"
 	"sumi/internal/server"
 	"sumi/internal/session"
 	"sumi/internal/ui"
@@ -67,6 +68,7 @@ func Handler(r *root.Root, s *session.Session, o Options) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		fmt.Fprintf(w, "preview %s\nro %v\n", o.Preview, o.RO)
 	})
+	m.Handle("GET /api/search", search.Handler(r))
 	if o.Events != nil {
 		m.Handle("/events", o.Events)
 	}

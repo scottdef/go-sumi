@@ -44,10 +44,7 @@ async function check(r) {
   return r;
 }
 
-async function ls(dir) {
-  const r = await check(await req('GET', '/api/ls?json=1&p=' + encodeURIComponent(dir)));
-  return r.json();
-}
+const ls = async (dir) => (await check(await req('GET', '/api/ls?json=1&p=' + encodeURIComponent(dir)))).json();
 
 function post(what, fields) {
   return req('POST', '/api/' + what, new URLSearchParams(fields)).then(check);
@@ -292,8 +289,7 @@ async function save(etag) {
   hideConflict();
   if (r.headers.get('X-Sumi-Gofmt')) await reopen();
   title();
-  say((r.headers.get('X-Sumi-Gofmt') ? 'saved and gofmt\'d ' : 'saved ') + st.path);
-  refresh(dirOf(st.path)).catch(() => {});
+  say((r.headers.get('X-Sumi-Gofmt') ? 'saved and gofmt\'d ' : 'saved ') + st.path); // the watcher refreshes the tree
 }
 
 function showConflict() {
@@ -383,21 +379,16 @@ async function action(e) {
       await post('mv', { from: st.sel, to });
       if (st.path === st.sel) st.path = to;
       else if (st.path && st.path.startsWith(st.sel + '/')) st.path = to + st.path.slice(st.sel.length);
-      const from = st.sel;
-      st.sel = to;
-      await refresh(dirOf(from));
-      if (dirOf(to) !== dirOf(from)) await refresh(dirOf(to));
+      st.sel = to; // the watcher refreshes both directories
       title();
     } else if (act === 'trash') {
       if (st.sel === '.') return say('select something to trash', true);
       const r = await post('trash', { p: st.sel });
       const where = (await r.text()).trim();
       if (st.path === st.sel || (st.path && st.path.startsWith(st.sel + '/'))) closeFile();
-      const dir = dirOf(st.sel);
-      st.sel = dir;
+      st.sel = dirOf(st.sel);
       st.selType = 'd';
-      await refresh(dir);
-      await refresh('.');
+      await refresh('.'); // .sumi-trash is not watched: show it now
       say('moved to ' + where);
     } else if (act === 'refresh') {
       await refresh('.');
@@ -486,15 +477,43 @@ async function onFS(e) {
 // ---- tag line (§5.8): commands are text, run by POST /ctl in the open
 // file's context. Output that says more than "done" goes to +Errors.
 
+const BUILTIN = /^(get|put|preview|del|new|look|rename|mem|exit|sim|tunnel|help|open|save)$/i;
 async function runTag(line) {
   if (!(line = line.trim())) return;
   const r = await req('POST', '/ctl' + (st.path ? '?file=' + encodeURIComponent(st.path) : ''), line + '\n', { 'Content-Type': 'text/plain' });
-  const out = await r.text();
-  if (out.trim() && (!r.ok || !/^(get|put|preview|open|save)\b/i.test(line))) {
-    ui.errText.textContent = '% ' + line + '\n' + out;
-    ui.errors.hidden = false;
-  }
+  const out = await r.text(), word = line.split(/\s/)[0];
+  // A shell command's addresses are relative to where it ran; a built-in's to the tree.
+  if (out.trim() && (!r.ok || !/^(get|put|preview|open|save)$/i.test(word))) showOut('% ' + line, out, BUILTIN.test(word) ? '.' : dirOf(st.path || '.'));
   say(r.ok ? 'ran ' + line : line + ': failed', !r.ok);
+}
+
+function showOut(head, text, base) {
+  ui.errText.textContent = head + '\n' + text;
+  ui.errors.dataset.base = base;
+  ui.errors.hidden = false;
+}
+
+// search streams grep hits for a regexp into +Errors (Ctrl-Shift-F).
+async function search() {
+  const q = await ask('Search the tree (regexp):', st.lastQ || '');
+  if (!(st.lastQ = q)) return;
+  showOut('% search ' + q, '', '.');
+  const rd = (await check(await req('GET', '/api/search?q=' + encodeURIComponent(q)))).body.getReader(), dec = new TextDecoder();
+  for (let c; !(c = await rd.read()).done;) ui.errText.textContent += dec.decode(c.value, { stream: true });
+}
+
+// clickAddress opens the "path:line" (or bare path) at the start of the
+// clicked line of +Errors, as Acme does with addresses.
+async function clickAddress() {
+  const t = ui.errText.textContent, i = getSelection().anchorOffset, e = t.indexOf('\n', i);
+  const m = /^("(?:[^"\\]|\\.)*"|[^\s:]+)(?::(\d+))?/.exec(t.slice(t.lastIndexOf('\n', i - 1) + 1, e < 0 ? t.length : e));
+  if (!m || m[1] === '%' || m[1] === '--') return;
+  const base = ui.errors.dataset.base || '.';
+  await open(base === '.' ? unquote(m[1]) : join(base, unquote(m[1])), 0);
+  if (!m[2]) return;
+  const at = ui.text.value.split('\n').slice(0, m[2] - 1).join('\n').length + (m[2] > 1 ? 1 : 0);
+  ui.text.setSelectionRange(at, at);
+  ui.text.scrollTop = (m[2] - 4) * (parseFloat(getComputedStyle(ui.text).lineHeight) || 19.5);
 }
 
 // tagWord is the tag's selection, or the word under the caret.
@@ -543,7 +562,10 @@ async function init() {
   const tagRun = () => runTag(tagWord()).catch((err) => say(err.message, true));
   ui.tag.addEventListener('dblclick', () => setTimeout(tagRun));
   ui.tag.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); tagRun(); } });
-  ui.errors.addEventListener('click', (e) => { if (e.target.dataset.act === 'close-errors') ui.errors.hidden = true; });
+  ui.errors.addEventListener('click', (e) => {
+    if (e.target.dataset.act === 'close-errors') ui.errors.hidden = true;
+    else if (e.target === ui.errText) clickAddress().catch((err) => say(err.message, true));
+  });
 
   ui.tree.addEventListener('click', treeClick);
   ui.tools.addEventListener('click', action);
@@ -553,10 +575,9 @@ async function init() {
   ui.text.addEventListener('scroll', () => { ui.gutter.scrollTop = ui.text.scrollTop; syncScroll(); });
   ui.text.addEventListener('keydown', onKey);
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 's') {
-      e.preventDefault();
-      save().catch((err) => say(err.message, true));
-    }
+    const k = (e.ctrlKey || e.metaKey) && e.key.toLowerCase();
+    if (k === 's' && !e.shiftKey) { e.preventDefault(); save().catch((err) => say(err.message, true)); }
+    if (k === 'f' && e.shiftKey) { e.preventDefault(); search().catch((err) => say(err.message, true)); }
   });
   window.addEventListener('beforeunload', (e) => { if (isDirty()) e.preventDefault(); });
 
