@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# verify.sh — every gate, in order. Exit 0 means the work is done.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export GOTOOLCHAIN=local
+step() { printf '\n== %s\n' "$*"; }
+
+v=$(go env GOVERSION)
+[[ $v == go1.24.13 ]] || { echo "verify: need go1.24.13, have $v — run scripts/toolchain.sh" >&2; exit 1; }
+
+step gofmt
+out=$(find . -name '*.go' -not -path './.git/*' -print0 | xargs -0 gofmt -l)
+[[ -z $out ]] || { echo "$out"; exit 1; }
+
+step "banned imports"
+if grep -rEn --include='*.go' '"(mime|unsafe|text/template)"' cmd internal tools; then exit 1; fi
+bad=$(grep -rl --include='*.go' '"testing/synctest"' cmd internal tools | grep -vE '^internal/bubble/|_test\.go$' || true)
+[[ -z $bad ]] || { echo "testing/synctest imported outside internal/bubble: $bad"; exit 1; }
+echo ok
+
+step "vet (plain)";    go vet ./...
+step "vet (synctest)"; GOEXPERIMENT=synctest go vet ./...
+step "test (plain)";   go test -count=1 ./...
+step "test (synctest, race)"
+if command -v gcc >/dev/null; then GOEXPERIMENT=synctest go test -count=1 -race ./...
+else GOEXPERIMENT=synctest go test -count=1 ./...; echo "(no gcc: -race skipped)"; fi
+
+step "fuzz (${FUZZTIME:-5s} per target)"; scripts/fuzz.sh "${FUZZTIME:-5s}" | grep -E '^(fuzz|ok|FAIL)'
+step build;    scripts/build.sh
+step sizegate; go run ./tools/sizegate budget.txt dist/
+
+step "linked dependencies"
+deps=$(go version -m dist/sumi-linux-amd64 | awk '$1=="dep"{print $2}')
+for d in $deps; do
+  [[ $d == github.com/go-echarts/go-echarts/v2 ]] || { echo "unexpected dependency: $d"; exit 1; }
+done
+echo "${deps:-none (standard library only)}"
+
+step "rss gate"
+if [[ -x scripts/rssgate.sh && $(uname) == Linux ]]; then scripts/rssgate.sh
+else echo "SKIP (scripts/rssgate.sh arrives in T1.10)"; fi
+
+printf '\nverify: all gates passed\n'

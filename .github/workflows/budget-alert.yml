@@ -1,0 +1,24 @@
+name: budget-alert
+on:
+  repository_dispatch:
+    types: [budget-breach]
+permissions:
+  contents: read
+  issues: write
+  actions: write                # gh workflow run
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.client_payload.sha }}      # via env, never inline: no script injection
+          DEPTH: ${{ github.event.client_payload.depth }}
+        run: |
+          [[ $SHA =~ ^[0-9a-f]{40}$ && $DEPTH =~ ^[0-9]$ ]] || exit 1
+          gh issue create -R "$GITHUB_REPOSITORY" --label budget \
+            --title "budget breach at ${SHA:0:7}" \
+            --body "sizegate failed on $SHA (depth $DEPTH)."
+          if (( DEPTH < 1 )); then     # reciprocal: one profiling re-run, never a loop
+            gh workflow run ci.yml -R "$GITHUB_REPOSITORY" --ref main -f profile=true -f depth=$((DEPTH + 1))
+          fi

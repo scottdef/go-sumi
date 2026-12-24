@@ -1,0 +1,209 @@
+# sumi — implementation tasks
+
+Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
+
+**Status:** P0 is done (the seed). Next up: **T1.1**.
+
+## Open decisions (the human's call; build on the defaults)
+
+| # | Question | Default in effect |
+|---|---|---|
+| D1 | Is relying on the host browser for rendering acceptable? (§2) | yes; glass (P5) stays optional |
+| D2 | What does "minimum 2 cores per type" mean? (§1) | `GOMAXPROCS=2`, comfortable on 2-core machines |
+| D3 | Keep the Go cap at 1.24 (which keeps `synctest.Run`)? (§5.12) | yes, 1.24.13 |
+| D4 | Project name | `sumi` (placeholder) |
+
+## Known gaps carried over from planning
+
+- The GitHub workflows, `scripts/record-budget.sh` and `infra/github.tf` have never run against a live repo. The YAML parses and the scripts pass `bash -n`; Terraform has not been through `validate`.
+- macOS, Windows, BSD and Plan 9 binaries cross-compile but have never been run.
+- `budget.PrivateKiB` and `PeakKiB` are implemented only on Linux; `budget.CPU` on Unix and Windows.
+
+---
+
+## P0 — skeleton, gates, bubbles ✅
+
+- [x] **T0.1** `internal/root`: os.Root plus the 1.24 shims (MkdirAll, WriteFrom, Rename by build tag); escape tests; FuzzClean
+- [x] **T0.2** `internal/guard`: Host, cookie and X-Sumi middleware, with table tests
+- [x] **T0.3** `internal/budget`: Apply, Heap, PrivateKiB, PeakKiB (Linux), CPU (Unix and Windows)
+- [x] **T0.4** `internal/bubble`: Run with deadlock→error, Wait, and a stub without the experiment
+- [x] **T0.5** `internal/netsim`: Link, Splice, Pipe, Listener and Meter; model tests within 1.1% (bubble) and 2.5% (real tunnel)
+- [x] **T0.6** `internal/sim`: Transfer runs net/http over netsim in a bubble and reports cost; in-flight cap
+- [x] **T0.7** `internal/hub.Coalesce` with an exact-time test
+- [x] **T0.8** `sumi sim`, `sumi tunnel`, `sumi version`
+- [x] **T0.9** build.sh (reproducible, 10 targets), sizegate, toolchain.sh, fuzz.sh, verify.sh, the three workflows, github.tf
+
+Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experiment 3.26 MiB.
+
+---
+
+## P1 — workbench core (§5.2, §5.3)
+
+- [ ] **T1.1 Command line.**
+  - *Files:* `cmd/sumi/main.go`, `cmd/sumi/args.go`.
+  - *Do:*
+    - dispatch `sumi [dir]`, `serve`, `tui` (a stub that exits 2 with "arrives in P4"), `ctl` (stub), `sim`, `tunnel`, `version`;
+    - global flags `-no-open`, `-mem MiB` (passed to `budget.Apply`), `-ro`, `-exec`;
+    - `sumi -h` lists the subcommands.
+  - *Accept:* table test of a pure `parse(args) (cmd, opts, error)` function; `sumi -h` exits 0; an unknown subcommand exits 2.
+
+- [ ] **T1.2 `internal/mimetab`.**
+  - *Do:* an extension→type table for about 40 types (html, css, js, mjs, json, md, txt, svg, png, jpg, gif, webp, ico, wasm, woff2, mp4, webm, mp3, ogg, pdf, xml, csv, go, c, h, py, sh, toml, yaml, …); unknown extensions get `application/octet-stream`; text types get `; charset=utf-8`.
+  - *Accept:* a test for every entry; verify.sh's `mime`-import check passes.
+
+- [ ] **T1.3 `internal/server`: hardened http.Server.**
+  - *Do:*
+    - `New(h http.Handler) *http.Server` with `ReadHeaderTimeout` 10 s, `ReadTimeout` 0 (saves can be slow), `WriteTimeout` 0 (SSE), `IdleTimeout` 60 s, `MaxHeaderBytes` 8 KiB, and `ErrorLog` sent to stderr with a prefix;
+    - `Listen() (net.Listener, addr string)` on `127.0.0.1:0`.
+  - *Accept:* bubble tests (`//go:build goexperiment.synctest`) that serve through a `netsim.Listener`:
+    - a client that sends half a request line has its connection closed at **exactly** 10 s;
+    - an idle keep-alive connection is closed at **exactly** 60 s;
+    - an 8 KiB+1 header gets a 431.
+  - *Risk:* this relies on `net.Pipe` deadlines firing on the fake clock. If they don't, record it in Notes and fall back to wall-clock tests with tolerances.
+
+- [ ] **T1.4 Session handshake.**
+  - *Files:* `internal/session`.
+  - *Do:*
+    - `New(port)` makes a token with `crypto/rand.Text`;
+    - a handler for `GET /?t=<token>` sets cookie `sumi_<port>` (HttpOnly, SameSite=Strict, Path=/) and answers 303 → `/`;
+    - a wrong token gets 403;
+    - the cookie then passes `guard.Wrap`.
+  - *Accept:* httptest tests. The token never appears in `Location`, and a second `?t=` after a successful handshake is still accepted, so a reload works.
+
+- [ ] **T1.5 File API** (UI origin, behind guard).
+  - *Files:* `internal/api`.
+  - *Do:*
+    - `GET /api/ls?p=<dir>`: one entry per line, `<type> <size> <mtime-unix-ns> <name>` (type `d`/`f`/`l`), names escaped as Go quoted strings when they contain spaces or control characters; `?json=1` gives a JSON array;
+    - `GET /f/<path>`: `http.ServeContent` with an ETag built from size and mtime, as `"<size>-<mtime-ns>"`;
+    - `PUT /f/<path>`: `If-Match` required → 428 without it, 412 on mismatch; `http.MaxBytesReader` at 16 MiB → 413; streamed through `root.WriteFrom`; replies with the new ETag;
+    - `POST /api/mv` (form `from`, `to`), `POST /api/mkdir` (`p`), and `POST /api/trash` (`p`), which moves the item to `.sumi-trash/<unix-ns>-<base>`;
+    - `-ro` makes every write a 403.
+  - *Accept:*
+    - table tests for every status code, including attempted escapes (`../`, absolute paths, an escaping symlink) → 400 or 403 with nothing written outside the tree;
+    - a write without `X-Sumi` → 403;
+    - saving a 100 MiB body leaves `RssAnon` growth under 2 MiB (Linux; skipped elsewhere).
+
+- [ ] **T1.6 UI shell.**
+  - *Files:* `internal/ui/{index.html,sumi.js,sumi.css,ui.go}` (`//go:embed`).
+  - *Do:*
+    - a tree pane with lazy expansion via `/api/ls`;
+    - a textarea editor with a line gutter, Tab/Shift-Tab indent, Ctrl-S to save with If-Match, and a conflict bar (reload · overwrite · diff, where diff is a simple line diff in JS);
+    - files over 4 MiB open read-only with a notice; binary files show a hex view of the first 64 KiB, served by `GET /api/hex?p=`;
+    - plain JS, no framework, no build step;
+    - leave a placeholder region for the preview pane (P2).
+  - *Accept:*
+    - a Go test asserts `sumi.js` ≤ 600 lines and all three assets together ≤ 40 KiB;
+    - `scripts/smoke.sh` (new) starts sumi on a temp dir and, if `chromium` or `google-chrome` is on PATH, runs `--headless --dump-dom` and greps for the tree root; otherwise it prints SKIP;
+    - add the browser checklist to `docs/CHECKLIST.md`.
+
+- [ ] **T1.7 Browser launch.**
+  - *Files:* `internal/launch`.
+  - *Do:* `Command(goos, url) []string`, which gives `xdg-open` on Linux and BSD, `open` on darwin, `rundll32 url.dll,FileProtocolHandler` on windows, and nil on plan9. The URL is always printed, and `-no-open` skips the launch.
+  - *Accept:* table test per GOOS; a launch failure is a warning, never fatal.
+
+- [ ] **T1.8 Workbench wiring.**
+  - *Do:* `sumi [dir]` does `root.Open`, `budget.Apply`, then runs the server with session, guard, api and ui mounted, prints the URL and launches the browser. It shuts down cleanly on SIGINT and SIGTERM, with `Server.Shutdown` waiting at most 2 s.
+  - *Accept:* an end-to-end test builds the binary, runs it with `-no-open`, does the handshake, lists, PUTs, GETs and checks ETags, then sends SIGINT and expects exit 0 within 2 s.
+
+- [ ] **T1.9 `sumi serve`.**
+  - *Do:*
+    - read-only `http.FileServerFS(root.FS())`, with mimetab types and directory listings rendered through `html/template`;
+    - `-addr` defaults to `127.0.0.1:8080`, and the Host check applies only when the address is loopback;
+    - `-spa` serves index.html for unknown paths;
+    - PUT, POST and DELETE get 405.
+  - *Accept:* tests show a file named `<script>alert(1)</script>.html` is listed escaped, writes are refused, and `-spa` works.
+
+- [ ] **T1.10 RSS gate.**
+  - *Files:* `scripts/rssgate.sh`, wired into `verify.sh` (Linux only) and `ci.yml`.
+  - *Do:*
+    1. build sumi and start it on a temp dir holding a 100 MiB sparse file (`truncate -s 100M`);
+    2. read `VmRSS` after 1 s idle, which must be ≤ 12 MiB;
+    3. run 200 mixed requests (ls, GET, PUT, ETag conflicts) plus 8 parallel GETs of the 100 MiB file;
+    4. read `VmHWM`, which must be ≤ 24 MiB;
+    5. measure idle CPU over 10 s, which must be ≤ 1 tick.
+  - *Accept:* the script passes, and putting a 30 MiB allocation into a handler temporarily makes it fail (try once, then revert).
+
+Phase gate P1: binary ≤ 16 MiB; RSS gates pass; checklist done in at least two browsers.
+
+---
+
+## P2 — preview (§5.4, §5.5, §5.6, §5.7)
+
+- [ ] **T2.1 Preview origin** (`internal/preview`).
+  - *Do:*
+    - a second listener `:Q`, GET and HEAD only, Host = `127.0.0.1:Q`;
+    - headers: CORP `same-origin`, CSP `frame-ancestors http://127.0.0.1:P`, `nosniff`, `no-store`;
+    - `FileServerFS(root.FS())` with mimetab;
+    - a per-session loaded set: paths served since the last `GET /` of an HTML page, keyed by `Sec-Fetch-Dest: iframe` plus a session query param.
+  - *Accept:* header tests, method tests, and a loaded-set test (an HTML page plus its CSS and JS gives a set of three).
+
+- [ ] **T2.2 `internal/md`.**
+  - *Do:*
+    - CommonMark subset plus GFM tables, task lists and strikethrough; two passes (link definitions first, then streamed blocks); `data-line` on block elements; raw HTML passes through;
+    - vendor the CommonMark spec examples as `internal/md/testdata/spec.json`, with attribution and license (CC BY-SA 4.0) in `testdata/README`.
+  - *Accept:* a pass-rate test per section that fails if the count drops below the recorded baseline (store it in `testdata/baseline.txt`); target ≥ 90% of implemented sections; FuzzRender (no panics, balanced tags); a benchmark with `b.Loop` on a 1 MiB document.
+
+- [ ] **T2.3 `internal/hl`.**
+  - *Do:* Go via `go/scanner`, and one table-driven lexer for js, css, html, json, sh, py and c, emitting `<span class=k|s|c|n>`.
+  - *Accept:* golden-file tests per language; FuzzHighlight.
+
+- [ ] **T2.4 `internal/watch` + SSE hub.**
+  - *Do:*
+    - watchers: `watch_linux.go` (inotify), `watch_bsd.go` (kqueue, bounded set, raise `RLIMIT_NOFILE`), `watch_windows.go` (`ReadDirectoryChanges`), `watch_poll.go` (1 s stat poll; Plan 9 and fallback);
+    - events go through `hub.Coalesce(50ms)` and out as SSE `GET /events` (`event: fs`, `data: <path>`).
+  - *Accept:*
+    - a poll-watcher bubble test: a change is seen at exactly the next 1 s tick;
+    - an SSE hub bubble test with three subscribers, one of them slow: the slow one is dropped after a full 64-event buffer and the others are unaffected;
+    - a Linux inotify integration test.
+
+- [ ] **T2.5 Split view + live reload.**
+  - *Do:*
+    - the UI's preview iframe (sandbox per §5.4), resizable;
+    - reload when a change hits the loaded set;
+    - `.md` opens as `?render` with scroll sync over `postMessage`;
+    - Go files are gofmt'd on save (`go/format`) in the PUT handler when the path ends in `.go` and the source parses.
+  - *Accept:* an end-to-end timing test where a save → `fs` event → reload decision takes ≤ 100 ms on 2 cores; an ES-module demo page (in `testdata/site/`) runs in the headless smoke test.
+
+---
+
+## P3 — Acme layer and Network pane (§5.8, §5.12)
+
+- [ ] **T3.1 `internal/ctl` + `sumi ctl`.**
+  - *Do:*
+    - a line protocol at `POST /ctl` (guarded);
+    - built-ins `Get Put Preview Del New Look Rename Mem Exit Sim Tunnel`; `-exec` lets other words run as shell commands in the file's directory, with output to a `+Errors` pane;
+    - a discovery file `$XDG_RUNTIME_DIR/sumi/<pid>` (falling back to `os.UserCacheDir`), mode 0600, removed on exit;
+    - `sumi ctl` as a text client, plus `-json`;
+    - tag lines in the UI.
+  - *Accept:* tests per command; a test that the discovery file is 0600; a bash test driving `sumi ctl open/look/mem`.
+
+- [ ] **T3.2 Search.** Streaming grep across the tree with `regexp` (no trigram index yet), results to the UI, and Ctrl-Shift-F. *Accept:* a 100 MiB tree search keeps RSS within gate.
+- [ ] **T3.3 Console bridge.** `?sumi-console` injects one script after `<head>` that forwards `console.*` and `onerror`. *Accept:* the injection happens only when requested; a test with a page that has no `<head>`.
+- [ ] **T3.4 go-echarts.**
+  - *Do:*
+    - `go get github.com/go-echarts/go-echarts/v2` (**the first and only dependency; confirm with the human first**);
+    - vendor `echarts.min.js` from go-echarts-assets into `internal/charts/assets/`, with the Apache-2.0 NOTICE;
+    - serve it at `/echarts.min.js` and render with `AssetsHost: "/"`.
+  - *Accept:* `go version -m` lists exactly one dependency; the chart page makes no request outside `127.0.0.1` (check with the smoke test's DOM); binary ≤ 16 MiB.
+- [ ] **T3.5 Network pane.** The UI front end for `sim` and `tunnel`: a form with link profiles (LAN 1 Gbit/1 ms, Wi-Fi 50 Mbit/5 ms, 4G 20 Mbit/40 ms, 3G 1.6 Mbit/150 ms), results with a cost line, and live tunnel meters over SSE with a go-echarts throughput chart. *Accept:* sim results in the UI match `sumi sim` with the same flags.
+- [ ] **T3.6 Page-load estimate.** Replay the preview's loaded set through the real preview handler inside a bubble, using 6 connections per host. Report transfer time only, labeled as such. *Accept:* a test site of 1 HTML, 2 CSS, 3 JS and 4 images agrees with a hand calculation within 2%.
+- [ ] **T3.7 Estimate vs. measure.** Run the same spec through sim, then through a real loopback tunnel, and show both with the difference. *Accept:* within 10% for the four profiles on the test site.
+
+---
+
+## P4 — terminal face and topologies (§5.9, §5.12)
+
+- [ ] **T4.1** Raw terminal mode per OS (Linux TCGETS/TCSETS, BSD and macOS TIOCGETA/TIOCSETA, Windows SetConsoleMode with VT processing, Plan 9 `/dev/consctl`), plus TIOCGWINSZ and SIGWINCH. Always restore the terminal on exit and on panic.
+- [ ] **T4.2** Piece-table buffer over an mmap'd original, with undo snapshots. FuzzEdit checks it against a naive `[]byte` model.
+- [ ] **T4.3** Panes, back-buffer diff drawing, and Markdown and HTML previews as ANSI text.
+- [ ] **T4.4** Chained Links (`netsim.Chain(links...)`), plus jitter and loss from a seeded `math/rand/v2` PCG. *Accept:* the same seed gives byte-identical reports.
+- [ ] **T4.5** `sim.Cost(f func())` reports virtual duration, CPU, allocations and peak RSS. Use it on autosave's offline retry policy.
+
+## P5 — glass (optional, §5.11)
+
+- [ ] Tokenizer → tree builder → CSS cascade → layout → paint → fbdev and X11 backends first, behind `-tags glass`. Size gate for `sumi-glass` ≤ 20 MiB.
+
+## P6 — 1.0
+
+- [ ] Signed checksums, SBOM from `go version -m`, docs, a budget dashboard built from the budget-data branch with go-echarts, release notes.
+- [ ] First live run of the workflows and the Terraform, which closes the known gap above.

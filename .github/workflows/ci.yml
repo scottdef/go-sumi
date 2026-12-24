@@ -1,0 +1,43 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:            # budget-alert re-dispatches this with profile=true
+    inputs:
+      profile: { type: boolean, default: false }
+      depth:   { type: string,  default: "0" }
+permissions:
+  contents: write               # repository_dispatch + budget-data push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4          # pin to a full commit SHA in the real repo
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.24.13" }   # the cap, exactly; never "stable"
+      - run: go vet ./... && go test ./...                    # plain build: bubble code stubbed out
+      - run: go vet ./... && go test -race ./...              # bubbles: exact-time concurrency tests, netsim, sim
+        env: { GOEXPERIMENT: synctest }
+      - run: scripts/fuzz.sh 30s           # each Fuzz target, 30 s
+      - run: scripts/build.sh
+      - id: gate
+        run: go run ./tools/sizegate budget.txt dist/ | tee sizes.csv
+      - if: inputs.profile
+        run: scripts/profile.sh            # heap + CPU profiles per package
+      - if: inputs.profile
+        uses: actions/upload-artifact@v4
+        with: { name: profiles, path: prof/ }
+      - if: github.event_name == 'push' && success()
+        run: scripts/record-budget.sh sizes.csv   # commits to budget-data branch
+      - if: failure() && steps.gate.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPTH: ${{ inputs.depth || '0' }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/dispatches" \
+            -f event_type=budget-breach \
+            -f "client_payload[sha]=$GITHUB_SHA" \
+            -f "client_payload[depth]=$DEPTH"
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist/ }

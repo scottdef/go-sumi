@@ -1,0 +1,6 @@
+# target                max bytes   gate = half the 32 MiB storage ceiling
+sumi-linux-amd64        16777216
+sumi-linux-arm64        16777216
+sumi-darwin-arm64       16777216
+sumi-windows-amd64.exe  16777216
+sumi-plan9-amd64        16777216

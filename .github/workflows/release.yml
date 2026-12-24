@@ -1,0 +1,21 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.24.13" }
+      - run: VERSION="$GITHUB_REF_NAME" scripts/build.sh
+      - run: go run ./tools/sizegate budget.txt dist/
+      - run: |                             # reproducible: a second build must match byte for byte
+          cp dist/SHA256SUMS /tmp/first.sums
+          VERSION="$GITHUB_REF_NAME" scripts/build.sh
+          diff /tmp/first.sums dist/SHA256SUMS
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes

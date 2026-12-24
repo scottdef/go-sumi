@@ -1,0 +1,16 @@
+{
+  "env": { "GOTOOLCHAIN": "local" },
+  "permissions": {
+    "allow": [
+      "Bash(go build:*)", "Bash(go test:*)", "Bash(go vet:*)", "Bash(go run:*)",
+      "Bash(go version:*)", "Bash(go env:*)", "Bash(go list:*)", "Bash(go doc:*)",
+      "Bash(go tool pprof:*)", "Bash(gofmt:*)",
+      "Bash(scripts/verify.sh:*)", "Bash(scripts/build.sh:*)", "Bash(scripts/fuzz.sh:*)",
+      "Bash(scripts/rssgate.sh:*)", "Bash(scripts/smoke.sh:*)", "Bash(scripts/profile.sh:*)",
+      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git add:*)", "Bash(git commit:*)"
+    ],
+    "deny": [
+      "Bash(go get:*)", "Bash(go mod edit:*)", "Bash(git push:*)", "Bash(gh:*)", "Bash(terraform:*)"
+    ]
+  }
+}

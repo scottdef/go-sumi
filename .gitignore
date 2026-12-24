@@ -1,0 +1,4 @@
+dist/
+prof/
+*.test
+*.out
