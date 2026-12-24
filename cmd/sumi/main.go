@@ -19,6 +19,7 @@ import (
 	"sumi/internal/budget"
 	"sumi/internal/netsim"
 	"sumi/internal/sim"
+	"sumi/internal/static"
 	"sumi/internal/workbench"
 )
 
@@ -49,8 +50,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "sumi %s synctest=%v\n", version, bubble.Available)
 		return 0
 	case "serve":
-		fmt.Fprintln(stderr, "sumi serve: arrives in T1.9")
-		return 2
+		return cmdServe(o.rest, stdout, stderr)
 	case "tui":
 		fmt.Fprintln(stderr, "sumi tui: arrives in P4")
 		return 2
@@ -96,6 +96,31 @@ func addLink(fs *flag.FlagSet) linkFlags {
 		fs.Duration("latency", 50*time.Millisecond, "one-way latency"),
 		fs.Int("window", 256, "per-connection window, KiB"),
 	}
+}
+
+// sumi serve: the tree as a read-only static site.
+func cmdServe(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	addr := fs.String("addr", "127.0.0.1:8080", "listen address; anything but loopback exposes the tree")
+	spa := fs.Bool("spa", false, "serve index.html for unknown paths (single-page apps)")
+	if code, ok := parseSub(fs, args, stdout, stderr); !ok {
+		return code
+	}
+	if fs.NArg() > 1 {
+		fmt.Fprintln(stderr, "sumi serve: one directory at most")
+		return 2
+	}
+	dir := "."
+	if fs.NArg() == 1 {
+		dir = fs.Arg(0)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := static.Run(ctx, static.Config{Dir: dir, Addr: *addr, SPA: *spa, Out: stdout}); err != nil {
+		fmt.Fprintln(stderr, "sumi serve:", err)
+		return 1
+	}
+	return 0
 }
 
 // sumi sim: estimate a transfer on the fake clock.

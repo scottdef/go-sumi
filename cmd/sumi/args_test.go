@@ -75,6 +75,8 @@ func TestRunExitCodes(t *testing.T) {
 		{[]string{"sim", "-h"}, 0, "-clients"},
 		{[]string{"sim", "-nope"}, 2, ""},
 		{[]string{"tunnel"}, 2, "-to is required"},
+		{[]string{"serve", "-h"}, 0, "-spa"},
+		{[]string{"serve", "a", "b"}, 2, "one directory at most"},
 	}
 	for _, c := range cases {
 		var out bytes.Buffer

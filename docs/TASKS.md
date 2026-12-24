@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 is done (the seed). Next up: **T1.9**.
+**Status:** P0 is done (the seed). Next up: **T1.10**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -113,13 +113,14 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
   - *Accept:* an end-to-end test builds the binary, runs it with `-no-open`, does the handshake, lists, PUTs, GETs and checks ETags, then sends SIGINT and expects exit 0 within 2 s.
   - *Notes:* the wiring lives in `internal/workbench` (cmd/sumi only dispatches). In the e2e test, SIGINT leads to exit 0 at once with no requests open; Shutdown is capped at 2 s. `smoke.sh` passes the curl checks and SKIPs the DOM check (no chromium here). A headless Firefox driven over Marionette, outside the repo, ran open, save, conflict, diff, overwrite, indent, expand, new, rename and trash through the real UI. The diff now lists removals before additions.
 
-- [ ] **T1.9 `sumi serve`.**
+- [x] **T1.9 `sumi serve`.**
   - *Do:*
     - read-only `http.FileServerFS(root.FS())`, with mimetab types and directory listings rendered through `html/template`;
     - `-addr` defaults to `127.0.0.1:8080`, and the Host check applies only when the address is loopback;
     - `-spa` serves index.html for unknown paths;
     - PUT, POST and DELETE get 405.
   - *Accept:* tests show a file named `<script>alert(1)</script>.html` is listed escaped, writes are refused, and `-spa` works.
+  - *Notes:* a Unix filename can't contain `/`, so the test uses `<script>alert(1)<script>.html` and `"><img src=x onerror=alert(1)>.html`, both escaped. Hrefs are `./`+PathEscape, so a name like `javascript:…` stays a path. **Added:** dotfiles (`.git`, `.env`, `.sumi-trash`) are hidden and 404, except `.well-known`. The Host check compares against the literal `-addr` on loopback, and a warning is printed when bound beyond it. Files get mimetab types (set before FileServerFS, so it never asks `mime`); listings carry `CSP default-src 'none'`. linux/amd64 8.55 MiB (html/template is now linked).
 
 - [ ] **T1.10 RSS gate.**
   - *Files:* `scripts/rssgate.sh`, wired into `verify.sh` (Linux only) and `ci.yml`.
