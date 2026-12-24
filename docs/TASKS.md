@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 and P1 are done (P1's browser checklist still needs two human runs). Next up: **T2.1**.
+**Status:** P0 and P1 are done (P1's browser checklist still needs two human runs). Next up: **T2.2**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -141,13 +141,14 @@ P1 gate status: binary 8.55 MiB ✓ · RSS gates ✓ · checklist: **open**. Onl
 
 ## P2 — preview (§5.4, §5.5, §5.6, §5.7)
 
-- [ ] **T2.1 Preview origin** (`internal/preview`).
+- [x] **T2.1 Preview origin** (`internal/preview`).
   - *Do:*
     - a second listener `:Q`, GET and HEAD only, Host = `127.0.0.1:Q`;
     - headers: CORP `same-origin`, CSP `frame-ancestors http://127.0.0.1:P`, `nosniff`, `no-store`;
     - `FileServerFS(root.FS())` with mimetab;
     - a per-session loaded set: paths served since the last `GET /` of an HTML page, keyed by `Sec-Fetch-Dest: iframe` plus a session query param.
   - *Accept:* header tests, method tests, and a loaded-set test (an HTML page plus its CSS and JS gives a set of three).
+  - *Notes:* builds on `static.Handler` (Host, GET/HEAD, mimetab, html/template listings). An iframe navigation to an HTML page with `?_sumi=<sid>` starts that session's set; subresources join it via the Referer, either its `_sumi` or a path already in a set, which covers ES module chains and links followed inside the frame. `Referrer-Policy: same-origin` keeps the Referer inside the origin. Bounded at 16 sessions × 4,096 paths. `frame-ancestors` is re-applied when a listing sets its own CSP. Wired into the workbench in T2.5.
 
 - [ ] **T2.2 `internal/md`.**
   - *Do:*
