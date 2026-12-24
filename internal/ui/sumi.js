@@ -345,8 +345,8 @@ function lineDiff(a, b) {
   let i = 0, j = 0;
   while (i < n || j < m) {
     if (i < n && j < m && A[i] === B[j]) { out.push('  ' + A[i]); i++; j++; }
-    else if (j < m && (i === n || L[i * w + j + 1] >= L[(i + 1) * w + j])) out.push('+ ' + B[j++]);
-    else out.push('- ' + A[i++]);
+    else if (i < n && (j === m || L[(i + 1) * w + j] >= L[i * w + j + 1])) out.push('- ' + A[i++]);
+    else out.push('+ ' + B[j++]);
   }
   return out.some((l) => l[0] !== ' ' && l[0] !== '@') ? out.join('\n') : '';
 }

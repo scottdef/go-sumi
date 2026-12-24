@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 is done (the seed). Next up: **T1.8**.
+**Status:** P0 is done (the seed). Next up: **T1.9**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -108,9 +108,10 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
   - *Accept:* table test per GOOS; a launch failure is a warning, never fatal.
   - *Notes:* `Announce(w, url, noOpen)` prints the URL first, then launches. The URL is a single argv element, never passed through a shell. Android, Solaris, illumos and AIX use xdg-open; js and wasip1 get nil, like Plan 9.
 
-- [ ] **T1.8 Workbench wiring.**
+- [x] **T1.8 Workbench wiring.**
   - *Do:* `sumi [dir]` does `root.Open`, `budget.Apply`, then runs the server with session, guard, api and ui mounted, prints the URL and launches the browser. It shuts down cleanly on SIGINT and SIGTERM, with `Server.Shutdown` waiting at most 2 s.
   - *Accept:* an end-to-end test builds the binary, runs it with `-no-open`, does the handshake, lists, PUTs, GETs and checks ETags, then sends SIGINT and expects exit 0 within 2 s.
+  - *Notes:* the wiring lives in `internal/workbench` (cmd/sumi only dispatches). In the e2e test, SIGINT leads to exit 0 at once with no requests open; Shutdown is capped at 2 s. `smoke.sh` passes the curl checks and SKIPs the DOM check (no chromium here). A headless Firefox driven over Marionette, outside the repo, ran open, save, conflict, diff, overwrite, indent, expand, new, rename and trash through the real UI. The diff now lists removals before additions.
 
 - [ ] **T1.9 `sumi serve`.**
   - *Do:*

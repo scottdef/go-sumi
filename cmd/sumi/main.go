@@ -3,20 +3,23 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"net"
 	"os"
+	"os/signal"
 	"slices"
+	"syscall"
 	"time"
 
 	"sumi/internal/bubble"
 	"sumi/internal/budget"
 	"sumi/internal/netsim"
-	"sumi/internal/root"
 	"sumi/internal/sim"
+	"sumi/internal/workbench"
 )
 
 var version = "dev"
@@ -55,13 +58,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "sumi ctl: arrives in P3")
 		return 2
 	}
-	r, err := root.Open(o.dir)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	err = workbench.Run(ctx, workbench.Config{Dir: o.dir, RO: o.ro, Exec: o.exec, NoOpen: o.noOpen, Version: version, Out: stdout})
 	if err != nil {
 		fmt.Fprintln(stderr, "sumi:", err)
 		return 1
 	}
-	defer r.Close()
-	fmt.Fprintf(stdout, "sumi %s: %s (workbench arrives in T1.8)\n", version, o.dir)
 	return 0
 }
 

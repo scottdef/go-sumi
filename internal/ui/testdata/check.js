@@ -9,9 +9,10 @@ const eq = (got, want, what) => {
   }
 };
 eq(lineDiff(['a', 'b', 'c'], ['a', 'b', 'c']), '', 'no change');
-eq(lineDiff(['a', 'b', 'c'], ['a', 'x', 'c']), '@@ line 2\n+ x\n- b', 'one line changed');
+eq(lineDiff(['a', 'b', 'c'], ['a', 'x', 'c']), '@@ line 2\n- b\n+ x', 'one line changed');
 eq(lineDiff(['a'], ['a', 'b']), '@@ line 2\n+ b', 'append');
 eq(lineDiff(['a', 'b'], ['b']), '- a', 'delete the first line');
+eq(lineDiff(['x'], ['y', 'z']), '- x\n+ y\n+ z', 'removals before additions');
 let r = indentLines('ab\ncd\nef', 0, 4, false);
 eq([r.text, r.s, r.e], ['\tab\n\tcd\nef', 0, 7], 'indent two lines');
 eq(indentLines('\tab\n    cd\nef', 1, 6, true).text, 'ab\ncd\nef', 'outdent a tab and four spaces');
