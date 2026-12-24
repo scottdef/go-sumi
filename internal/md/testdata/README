@@ -1,0 +1,12 @@
+spec.json holds the examples of the CommonMark Spec, version 0.31.2
+(https://spec.commonmark.org/0.31.2/spec.json), unmodified.
+
+  CommonMark Spec, copyright © John MacFarlane.
+  Licensed under the Creative Commons Attribution-ShareAlike 4.0
+  International license (CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
+
+It is test data only: TestSpec reads it, and no part of it is compiled into sumi.
+
+baseline.txt records how many examples of each section pass. TestSpec fails
+when any section drops below it. After an improvement, record the new counts
+with:  MD_BASELINE=write go test -run TestSpec ./internal/md

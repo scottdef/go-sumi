@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 and P1 are done (P1's browser checklist still needs two human runs). Next up: **T2.2**.
+**Status:** P0 and P1 are done (P1's browser checklist still needs two human runs). Next up: **T2.3**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -150,11 +150,12 @@ P1 gate status: binary 8.55 MiB ✓ · RSS gates ✓ · checklist: **open**. Onl
   - *Accept:* header tests, method tests, and a loaded-set test (an HTML page plus its CSS and JS gives a set of three).
   - *Notes:* builds on `static.Handler` (Host, GET/HEAD, mimetab, html/template listings). An iframe navigation to an HTML page with `?_sumi=<sid>` starts that session's set; subresources join it via the Referer, either its `_sumi` or a path already in a set, which covers ES module chains and links followed inside the frame. `Referrer-Policy: same-origin` keeps the Referer inside the origin. Bounded at 16 sessions × 4,096 paths. `frame-ancestors` is re-applied when a listing sets its own CSP. Wired into the workbench in T2.5.
 
-- [ ] **T2.2 `internal/md`.**
+- [x] **T2.2 `internal/md`.**
   - *Do:*
     - CommonMark subset plus GFM tables, task lists and strikethrough; two passes (link definitions first, then streamed blocks); `data-line` on block elements; raw HTML passes through;
     - vendor the CommonMark spec examples as `internal/md/testdata/spec.json`, with attribution and license (CC BY-SA 4.0) in `testdata/README`.
   - *Accept:* a pass-rate test per section that fails if the count drops below the recorded baseline (store it in `testdata/baseline.txt`); target ≥ 90% of implemented sections; FuzzRender (no panics, balanced tags); a benchmark with `b.Loop` on a 1 MiB document.
+  - *Notes:* a port of the reference CommonMark algorithm passes **652/652** CommonMark 0.31.2 examples (all 26 sections; `baseline.txt` records each section as full). 18 GFM cases taken from the GFM spec (tables, task lists, strikethrough) pass. Rendering streams: pass 1 collects link definitions from an `io.ReadSeeker`, pass 2 renders and frees each top-level block as it closes, and a line over 4 MiB is an error. `Safe` drops raw HTML and javascript:/vbscript:/file:/data: links (data: images stay); the fuzz target runs with it on. Benchmark (1 MiB, both passes, `b.Loop`): 9.1 MB/s, 52 MB allocated, 813k allocs. FuzzRender, 60 s: 2.78M executions, no failures. The spec JSON is test data only.
 
 - [ ] **T2.3 `internal/hl`.**
   - *Do:* Go via `go/scanner`, and one table-driven lexer for js, css, html, json, sh, py and c, emitting `<span class=k|s|c|n>`.
