@@ -38,6 +38,6 @@ echo "${deps:-none (standard library only)}"
 
 step "rss gate"
 if [[ -x scripts/rssgate.sh && $(uname) == Linux ]]; then scripts/rssgate.sh
-else echo "SKIP (scripts/rssgate.sh arrives in T1.10)"; fi
+else echo "SKIP (Linux only)"; fi
 
 printf '\nverify: all gates passed\n'

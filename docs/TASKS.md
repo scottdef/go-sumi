@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 is done (the seed). Next up: **T1.10**.
+**Status:** P0 and P1 are done (P1's browser checklist still needs two human runs). Next up: **T2.1**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -122,7 +122,7 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
   - *Accept:* tests show a file named `<script>alert(1)</script>.html` is listed escaped, writes are refused, and `-spa` works.
   - *Notes:* a Unix filename can't contain `/`, so the test uses `<script>alert(1)<script>.html` and `"><img src=x onerror=alert(1)>.html`, both escaped. Hrefs are `./`+PathEscape, so a name like `javascript:…` stays a path. **Added:** dotfiles (`.git`, `.env`, `.sumi-trash`) are hidden and 404, except `.well-known`. The Host check compares against the literal `-addr` on loopback, and a warning is printed when bound beyond it. Files get mimetab types (set before FileServerFS, so it never asks `mime`); listings carry `CSP default-src 'none'`. linux/amd64 8.55 MiB (html/template is now linked).
 
-- [ ] **T1.10 RSS gate.**
+- [x] **T1.10 RSS gate.**
   - *Files:* `scripts/rssgate.sh`, wired into `verify.sh` (Linux only) and `ci.yml`.
   - *Do:*
     1. build sumi and start it on a temp dir holding a 100 MiB sparse file (`truncate -s 100M`);
@@ -131,8 +131,11 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
     4. read `VmHWM`, which must be ≤ 24 MiB;
     5. measure idle CPU over 10 s, which must be ≤ 1 tick.
   - *Accept:* the script passes, and putting a 30 MiB allocation into a handler temporarily makes it fail (try once, then revert).
+  - *Notes:* linux/amd64 release flags: idle VmRSS 5.9–8.2 MiB across runs (gate 12), peak VmHWM 9.0–10.1 MiB (gate 24), idle CPU 0 ticks over 10 s. A temporary 30 MiB allocation in `/api/ls` failed the gate (peak 69.0 MiB), and it passed again after the revert. The script builds its own binary with the release flags, so a stale `dist/` is never gated.
 
 Phase gate P1: binary ≤ 16 MiB; RSS gates pass; checklist done in at least two browsers.
+
+P1 gate status: binary 8.55 MiB ✓ · RSS gates ✓ · checklist: **open**. Only Firefox 136, headless and driven over Marionette, has run the flows; `docs/CHECKLIST.md` needs two hand runs.
 
 ---
 

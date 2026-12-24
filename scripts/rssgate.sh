@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# rssgate.sh — memory and idle-CPU gates for the workbench (Linux; PLAN §1, §9).
+#   1. start sumi on a temp tree holding a 100 MiB sparse file
+#   2. VmRSS after 1 s idle                                   ≤ IDLE_KIB (12 MiB)
+#   3. 200 mixed requests (ls, GET, PUT, ETag conflicts), then 8 parallel GETs of the 100 MiB file
+#   4. VmHWM                                                  ≤ PEAK_KIB (24 MiB)
+#   5. CPU over 10 s idle                                     ≤ 1 tick
+# Builds its own binary with the release flags, so a stale dist/ is never gated.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export GOTOOLCHAIN=local
+[[ $(uname) == Linux ]] || { echo "rssgate: SKIP (Linux only)"; exit 0; }
+IDLE_KIB=$((12 << 10)) PEAK_KIB=$((24 << 10)) IDLE_SECS=${IDLE_SECS:-10}
+
+tmp=$(mktemp -d)
+pid=
+trap '[[ -n $pid ]] && kill $pid 2>/dev/null; rm -rf "$tmp"' EXIT
+bin=$tmp/sumi
+CGO_ENABLED=0 GOEXPERIMENT=synctest go build -trimpath -buildvcs=false -ldflags='-s -w -buildid=' -o "$bin" ./cmd/sumi
+mkdir -p "$tmp/tree/docs"
+truncate -s 100M "$tmp/tree/big.bin"
+printf '# notes\n' > "$tmp/tree/docs/notes.md"
+for i in $(seq 20); do printf 'file %d\n' "$i" > "$tmp/tree/docs/f$i.txt"; done
+
+"$bin" -no-open "$tmp/tree" > "$tmp/out" 2>&1 &
+pid=$!
+url=
+for _ in $(seq 100); do
+  url=$(grep -o 'http://127\.0\.0\.1:[0-9]*/?t=[A-Z2-7]*' "$tmp/out" || true)
+  [[ -n $url ]] && break
+  sleep 0.05
+done
+[[ -n $url ]] || { cat "$tmp/out"; echo "rssgate: no URL" >&2; exit 1; }
+base=${url%%/\?t=*}
+kib() { awk -v k="$1:" '$1 == k { print $2 }' "/proc/$pid/status"; }
+ticks() { awk '{ print $14 + $15 }' "/proc/$pid/stat"; } # utime + stime
+fails=0
+gate() { # name value limit unit
+  if (( $2 <= $3 )); then printf 'ok   %-28s %6s %s (gate %s)\n' "$1" "$2" "$4" "$3"
+  else printf 'FAIL %-28s %6s %s (gate %s)\n' "$1" "$2" "$4" "$3"; fails=1; fi
+}
+
+curl -sS -c "$tmp/jar" -o /dev/null "$url"
+sleep 1
+gate "idle VmRSS" "$(kib VmRSS)" $IDLE_KIB KiB
+
+# 200 mixed requests: 50 rounds of ls, GET, PUT with the right ETag, PUT with a stale one
+c() { curl -sS -b "$tmp/jar" "$@"; }
+codes=$tmp/codes
+for i in $(seq 50); do
+  c -o /dev/null -w '%{http_code}\n' "$base/api/ls?p=docs" >> "$codes"
+  c -o /dev/null -D "$tmp/hdr" -w '%{http_code}\n' "$base/f/docs/notes.md" >> "$codes"
+  etag=$(awk 'tolower($1) == "etag:" { sub(/\r$/, "", $2); print $2 }' "$tmp/hdr")
+  c -o /dev/null -w '%{http_code}\n' -X PUT -H 'X-Sumi: 1' -H "If-Match: $etag" \
+    --data-binary "# notes, round $i" "$base/f/docs/notes.md" >> "$codes"
+  c -o /dev/null -w '%{http_code}\n' -X PUT -H 'X-Sumi: 1' -H "If-Match: $etag" \
+    --data-binary "stale" "$base/f/docs/notes.md" >> "$codes"
+done
+want=$(printf '200\n200\n204\n412\n%.0s' $(seq 50))
+[[ $(cat "$codes") == "$want" ]] || { echo "rssgate: unexpected status codes:"; sort "$codes" | uniq -c; exit 1; }
+echo "ok   200 mixed requests          (ls · GET · PUT 204 · PUT 412, ×50)"
+
+for _ in $(seq 8); do c -o /dev/null "$base/f/big.bin" & done
+wait $(jobs -p | grep -v "^$pid$") 2>/dev/null || true
+echo "ok   8 parallel GETs of 100 MiB"
+gate "peak VmHWM" "$(kib VmHWM)" $PEAK_KIB KiB
+gate "VmRSS after load" "$(kib VmRSS)" $PEAK_KIB KiB
+
+sleep 1 # let the last connections close
+t0=$(ticks)
+sleep "$IDLE_SECS"
+gate "idle CPU over ${IDLE_SECS}s" $(( $(ticks) - t0 )) 1 ticks
+exit $fails
