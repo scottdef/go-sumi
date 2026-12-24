@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 is done (the seed). Next up: **T1.5**.
+**Status:** P0 is done (the seed). Next up: **T1.6**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -74,7 +74,7 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
   - *Accept:* httptest tests. The token never appears in `Location`, and a second `?t=` after a successful handshake is still accepted, so a reload works.
   - *Notes:* the handshake also checks Host, takes only GET/HEAD with exactly one `t`, and sends `no-store` plus `Referrer-Policy: no-referrer` so the token isn't cached or leaked.
 
-- [ ] **T1.5 File API** (UI origin, behind guard).
+- [x] **T1.5 File API** (UI origin, behind guard).
   - *Files:* `internal/api`.
   - *Do:*
     - `GET /api/ls?p=<dir>`: one entry per line, `<type> <size> <mtime-unix-ns> <name>` (type `d`/`f`/`l`), names escaped as Go quoted strings when they contain spaces or control characters; `?json=1` gives a JSON array;
@@ -86,6 +86,7 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
     - table tests for every status code, including attempted escapes (`../`, absolute paths, an escaping symlink) → 400 or 403 with nothing written outside the tree;
     - a write without `X-Sumi` → 403;
     - saving a 100 MiB body leaves `RssAnon` growth under 2 MiB (Linux; skipped elsewhere).
+  - *Notes:* a new file has no ETag, so `If-None-Match: *` (create-only) is the precondition for creating; without either header → 428. `root.Clean` now refuses `..` and a leading `/` (400) instead of mapping them inside the tree. `mv` refuses to replace an existing target (409); type `o` marks devices, sockets and pipes, which `/f/` won't open. The 16 MiB cap and the 100 MiB RSS check conflict, so both are tested: a 100 MiB chunked PUT gets 413 with RssAnon +408 KiB, and with the cap raised in the test a full 100 MiB save grows it +228 KiB (Linux, no -race).
 
 - [ ] **T1.6 UI shell.**
   - *Files:* `internal/ui/{index.html,sumi.js,sumi.css,ui.go}` (`//go:embed`).

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -35,8 +36,14 @@ func Open(dir string) (*Root, error) {
 func (t *Root) FS() fs.FS    { return t.r.FS() }
 func (t *Root) Close() error { return t.r.Close() }
 
-// Clean turns a slash path from the UI into a Root-relative name.
+// Clean turns a slash path from the UI into a Root-relative name. It refuses
+// "..", a leading "/" and "\\" outright rather than quietly mapping them
+// inside the tree: a request that tries to climb out is an error, not a
+// different file.
 func Clean(p string) (string, error) {
+	if strings.HasPrefix(p, "/") || slices.Contains(strings.Split(p, "/"), "..") {
+		return "", fs.ErrInvalid
+	}
 	p = path.Clean("/" + p)[1:]
 	if p == "" {
 		return ".", nil
@@ -64,8 +71,9 @@ func (t *Root) MkdirAll(p string, perm fs.FileMode) error {
 	return nil
 }
 
-// WriteFrom saves atomically and streams: n bytes from r go into a temp
-// file beside the target, fsync, rename. Memory stays flat at any size.
+// WriteFrom saves atomically and streams: n bytes from r (all of r if n < 0)
+// go into a temp file beside the target, fsync, rename. Memory stays flat at
+// any size.
 func (t *Root) WriteFrom(p string, r io.Reader, n int64, perm fs.FileMode) error {
 	p, err := Clean(p)
 	if err != nil {
@@ -76,7 +84,11 @@ func (t *Root) WriteFrom(p string, r io.Reader, n int64, perm fs.FileMode) error
 	if err != nil {
 		return err
 	}
-	_, err = io.CopyN(f, r, n)
+	if n < 0 {
+		_, err = io.Copy(f, r)
+	} else {
+		_, err = io.CopyN(f, r, n)
+	}
 	if err == nil {
 		err = f.Sync()
 	}
