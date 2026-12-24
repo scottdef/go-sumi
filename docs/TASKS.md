@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 is done (the seed). Next up: **T1.7**.
+**Status:** P0 is done (the seed). Next up: **T1.8**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -102,10 +102,11 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
     - add the browser checklist to `docs/CHECKLIST.md`.
   - *Notes:* assets 20.3 KiB (sumi.js 456 lines, 14.6 KiB). The tree reads `/api/ls?json=1`, so the UI never parses Go-quoted names. CRLF files are written back as CRLF, since a textarea only returns LF. Rename, New file, New folder and Trash are in the toolbar. `smoke.sh` also checks the handshake, page and ls over curl, and runs `testdata/check.js` (diff and indent checks) under node. It first runs at T1.8, once the workbench serves.
 
-- [ ] **T1.7 Browser launch.**
+- [x] **T1.7 Browser launch.**
   - *Files:* `internal/launch`.
   - *Do:* `Command(goos, url) []string`, which gives `xdg-open` on Linux and BSD, `open` on darwin, `rundll32 url.dll,FileProtocolHandler` on windows, and nil on plan9. The URL is always printed, and `-no-open` skips the launch.
   - *Accept:* table test per GOOS; a launch failure is a warning, never fatal.
+  - *Notes:* `Announce(w, url, noOpen)` prints the URL first, then launches. The URL is a single argv element, never passed through a shell. Android, Solaris, illumos and AIX use xdg-open; js and wasip1 get nil, like Plan 9.
 
 - [ ] **T1.8 Workbench wiring.**
   - *Do:* `sumi [dir]` does `root.Open`, `budget.Apply`, then runs the server with session, guard, api and ui mounted, prints the URL and launches the browser. It shuts down cleanly on SIGINT and SIGTERM, with `Server.Shutdown` waiting at most 2 s.
