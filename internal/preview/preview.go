@@ -64,6 +64,8 @@ func (p *Preview) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return // sumi's own files: never part of a page's loaded set
 	case r.URL.Query().Has("render") && isMarkdown(r.URL.Path):
 		p.markdown(rec, r)
+	case r.URL.Query().Has(ConsoleParam):
+		p.console(rec, r)
 	default:
 		p.h.ServeHTTP(rec, r)
 	}

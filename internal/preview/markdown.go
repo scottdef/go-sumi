@@ -24,12 +24,12 @@ import (
 // shadow anything in the tree: dotfiles are never served from it.
 const Assets = "/.sumi/"
 
-//go:embed md.css md.js
+//go:embed md.css md.js console.js
 var assetFS embed.FS
 
 var assets = func() map[string][2]string {
 	m := map[string][2]string{}
-	for _, n := range []string{"md.css", "md.js"} {
+	for _, n := range []string{"md.css", "md.js", "console.js"} {
 		b, err := assetFS.ReadFile(n)
 		if err != nil {
 			panic(err)

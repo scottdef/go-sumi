@@ -47,6 +47,9 @@ Run sumi on a copy of `testdata/site/` for these.
 - [ ] Opening a `.css` or `.js` file keeps the last page in the preview.
 - [ ] The editor pane resizes with its corner handle, and **open ↗** opens the preview in its own tab.
 - [ ] Saving a badly formatted `.go` file reformats it ("saved and gofmt'd"); a `.go` file that doesn't parse is saved as typed.
+- [ ] Ticking **console** in the preview bar reloads the page with the bridge: its `console.log`/`warn`/`error`, uncaught errors and unhandled rejections appear in +Errors. Unticked, nothing is forwarded and the page is served byte for byte.
+- [ ] Ctrl-Shift-F searches the tree; clicking a `path:line` hit (or a `file.go:12:` line from an `-exec` build) opens the file there.
+- [ ] The tag line: double-click **Mem**; select `Look readme` and press Enter; `sumi ctl open <file>` from a terminal opens it in the page.
 - [ ] In the preview's own console (pick the iframe's context), `parent.document` throws SecurityError, and `fetch(<UI origin>/api/ls)` fails.
 
 ## Security spot checks

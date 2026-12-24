@@ -23,7 +23,7 @@ const st = {
   sel: '.', // selected tree node
   selType: 'd',
 };
-const pv = { origin: '', sid: '', path: null, md: false }; // the preview frame (§5.4)
+const pv = { origin: '', sid: '', path: null, md: false, console: false }; // the preview frame (§5.4)
 
 // ---- server
 
@@ -94,9 +94,7 @@ function sortEntries(es) {
 function node(dir, e) {
   const p = join(dir, e.name);
   const li = el('li', { className: 'node t-' + e.type });
-  li.dataset.path = p;
-  li.dataset.type = e.type;
-  li.dataset.size = e.size;
+  Object.assign(li.dataset, { path: p, type: e.type, size: e.size });
   li.append(el('span', { className: 'label', textContent: e.name, title: p }));
   if (e.type === 'd' || e.type === 'l') li.append(el('ul', { hidden: true }));
   return li;
@@ -178,9 +176,7 @@ function isDirty() {
   return !!st.path && !st.ro && ui.text.value !== st.base;
 }
 
-function looksBinary(bytes) {
-  return bytes.subarray(0, SNIFF).includes(0);
-}
+const looksBinary = (bytes) => bytes.subarray(0, SNIFF).includes(0);
 
 async function open(p, size) {
   if (isDirty() && p !== st.path && (await ask('Discard unsaved changes to ' + st.path + '? Type yes:', '')) !== 'yes') return;
@@ -228,9 +224,7 @@ async function open(p, size) {
 function gutter() {
   const n = ui.text.value.split('\n').length;
   if (+ui.gutter.dataset.n !== n) {
-    let s = '';
-    for (let i = 1; i <= n; i++) s += i + '\n';
-    ui.gutter.textContent = s;
+    ui.gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n') + '\n';
     ui.gutter.dataset.n = n;
   }
   ui.gutter.scrollTop = ui.text.scrollTop;
@@ -413,7 +407,8 @@ function closeFile() {
 // the server tells us when a file the frame's page loaded has changed.
 
 const MD = /\.(md|markdown)$/i;
-const previewURL = (p, sid) => pv.origin + '/' + encPath(p) + (MD.test(p) ? '?render' : '') + (sid ? (MD.test(p) ? '&' : '?') + '_sumi=' + sid : '');
+const previewURL = (p, sid) => pv.origin + '/' + encPath(p) + (MD.test(p) ? '?render' : '') + (sid ? (MD.test(p) ? '&' : '?') + '_sumi=' + sid : '') +
+  (sid && pv.console && !MD.test(p) ? '&sumi-console' : ''); // the opt-in console bridge (T3.3)
 
 // showPreview follows .md and .html files; any other file keeps the page
 // that may be loading it in view.
@@ -546,6 +541,11 @@ async function startPreview() {
   es.addEventListener('reload', (e) => { if (e.data === pv.sid) reloadPreview(); });
   es.addEventListener('ctl', (e) => Promise.resolve(onCtl(e)).catch((err) => say(err.message, true)));
   ui.pv.addEventListener('load', syncScroll);
+  addEventListener('message', (e) => { // console.* from the previewed page, shown as text only
+    const c = e.origin === pv.origin && e.source === ui.pv.contentWindow && e.data && e.data.sumiConsole;
+    if (c) { ui.errText.textContent += 'console.' + c.level + ': ' + c.text + '\n'; ui.errors.hidden = false; }
+  });
+  $('#pv-console').addEventListener('change', (e) => { pv.console = e.target.checked; reloadPreview(); });
   ui.pvReload.addEventListener('click', reloadPreview);
 }
 
