@@ -1,0 +1,5 @@
+@media (max-width: 600px) {
+  /* narrow */
+  body > p.x { margin-top: 10px !important; color: #fff; }
+}
+a::after { content: "\"&"; width: 1.5em; display: none; }

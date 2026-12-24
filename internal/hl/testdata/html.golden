@@ -1,0 +1,5 @@
+&lt;!<span class="k">DOCTYPE</span> html&gt;
+<span class="c">&lt;!-- a comment --&gt;</span>
+&lt;<span class="k">p</span> class=<span class="s">&quot;x&quot;</span> data-a=<span class="s">'y'</span>&gt;Text &amp; &quot;quotes&quot; 42 if&lt;/<span class="k">p</span>&gt;
+&lt;<span class="k">img</span> src=<span class="s">&quot;a.png&quot;</span> alt=<span class="s">&quot;&quot;</span>/&gt;
+&lt;/<span class="k">p</span>&gt;

@@ -1,0 +1,9 @@
+#include <stdio.h>
+#  define N 10
+/* block */
+int main(void) {
+    char c = '\'';
+    unsigned long n = 0xFFul + 1.5f; // tail
+    printf("%d <%s>\n", N, "&");
+    return 0;
+}

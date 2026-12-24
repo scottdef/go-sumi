@@ -1,0 +1,16 @@
+// Package demo shows every class.
+package demo
+
+import "fmt"
+
+/* block
+   comment */
+func main() {
+	x := 42 + 0x1F + 3.5e-2 + 2i
+	s := `raw
+string`
+	c := '<'
+	if x > 0 && s != "a\"b" {
+		fmt.Println("<b>&", c) // trailing
+	}
+}

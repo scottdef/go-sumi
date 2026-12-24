@@ -1,0 +1,8 @@
+// module
+import { a } from "./a.js";
+const n = 1.5e3, h = 0xff, $x = .5;
+/* block */
+export async function f(s) {
+  return `t ${s}` + 'q\'s' + null;
+}
+if (a < b && c > d) { let interface1 = undefined; }

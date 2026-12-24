@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 and P1 are done (P1's browser checklist still needs two human runs). Next up: **T2.3**.
+**Status:** P0 and P1 are done (P1's browser checklist still needs two human runs). Next up: **T2.4**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -157,9 +157,10 @@ P1 gate status: binary 8.55 MiB ✓ · RSS gates ✓ · checklist: **open**. Onl
   - *Accept:* a pass-rate test per section that fails if the count drops below the recorded baseline (store it in `testdata/baseline.txt`); target ≥ 90% of implemented sections; FuzzRender (no panics, balanced tags); a benchmark with `b.Loop` on a 1 MiB document.
   - *Notes:* a port of the reference CommonMark algorithm passes **652/652** CommonMark 0.31.2 examples (all 26 sections; `baseline.txt` records each section as full). 18 GFM cases taken from the GFM spec (tables, task lists, strikethrough) pass. Rendering streams: pass 1 collects link definitions from an `io.ReadSeeker`, pass 2 renders and frees each top-level block as it closes, and a line over 4 MiB is an error. `Safe` drops raw HTML and javascript:/vbscript:/file:/data: links (data: images stay); the fuzz target runs with it on. Benchmark (1 MiB, both passes, `b.Loop`): 9.1 MB/s, 52 MB allocated, 813k allocs. FuzzRender, 60 s: 2.78M executions, no failures. The spec JSON is test data only.
 
-- [ ] **T2.3 `internal/hl`.**
+- [x] **T2.3 `internal/hl`.**
   - *Do:* Go via `go/scanner`, and one table-driven lexer for js, css, html, json, sh, py and c, emitting `<span class=k|s|c|n>`.
   - *Accept:* golden-file tests per language; FuzzHighlight.
+  - *Notes:* Go goes through `go/scanner`; span ends come from the source bytes, so CRLF in comments and raw strings survives. js, css, html, json, sh, py and c share one table-driven lexer (`lex.go`): line and block comments, per-language quotes with multiline and no-escape rules, Python triple quotes, C directives, CSS @rules and !important, and HTML that highlights only inside tags. Unknown languages are escaped only. 8 golden files (`-update` rewrites them) and 14 class spot checks pass. FuzzHighlight's invariant: with the spans removed and the text unescaped you get the source back, spans never nest, and no raw `<` remains. 60 s: 6.08M executions, no failures. 1 MiB: Go 15 ms (68 MB/s), JS 23 ms (45 MB/s, 1 alloc).
 
 - [ ] **T2.4 `internal/watch` + SSE hub.**
   - *Do:*

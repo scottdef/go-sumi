@@ -1,0 +1,16 @@
+<span class="c">// Package demo shows every class.</span>
+<span class="k">package</span> demo
+
+<span class="k">import</span> <span class="s">&quot;fmt&quot;</span>
+
+<span class="c">/* block
+   comment */</span>
+<span class="k">func</span> main() {
+	x := <span class="n">42</span> + <span class="n">0x1F</span> + <span class="n">3.5e-2</span> + <span class="n">2i</span>
+	s := <span class="s">`raw
+string`</span>
+	c := <span class="s">'&lt;'</span>
+	<span class="k">if</span> x &gt; <span class="n">0</span> &amp;&amp; s != <span class="s">&quot;a\&quot;b&quot;</span> {
+		fmt.Println(<span class="s">&quot;&lt;b&gt;&amp;&quot;</span>, c) <span class="c">// trailing</span>
+	}
+}

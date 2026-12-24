@@ -1,0 +1,9 @@
+<span class="k">#include</span> &lt;stdio.h&gt;
+<span class="k">#  define</span> N <span class="n">10</span>
+<span class="c">/* block */</span>
+<span class="k">int</span> main(<span class="k">void</span>) {
+    <span class="k">char</span> c = <span class="s">'\''</span>;
+    <span class="k">unsigned</span> <span class="k">long</span> n = <span class="n">0xFFul</span> + <span class="n">1.5f</span>; <span class="c">// tail</span>
+    printf(<span class="s">&quot;%d &lt;%s&gt;\n&quot;</span>, N, <span class="s">&quot;&amp;&quot;</span>);
+    <span class="k">return</span> <span class="n">0</span>;
+}

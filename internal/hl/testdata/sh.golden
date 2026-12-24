@@ -1,0 +1,7 @@
+<span class="c">#!/bin/sh</span>
+<span class="c"># comment</span>
+<span class="k">for</span> f <span class="k">in</span> *.go; <span class="k">do</span>
+  echo <span class="s">&quot;$f has ${#f} chars&quot;</span> <span class="s">'no $expansion \'</span>
+<span class="k">done</span>
+x=$(( <span class="n">2</span> + <span class="n">3</span> )) <span class="c"># tail</span>
+[ <span class="s">&quot;$#&quot;</span> -gt <span class="n">0</span> ] &amp;&amp; <span class="k">exit</span> <span class="n">1</span>

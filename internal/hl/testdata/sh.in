@@ -1,0 +1,7 @@
+#!/bin/sh
+# comment
+for f in *.go; do
+  echo "$f has ${#f} chars" 'no $expansion \'
+done
+x=$(( 2 + 3 )) # tail
+[ "$#" -gt 0 ] && exit 1

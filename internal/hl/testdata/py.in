@@ -1,0 +1,7 @@
+def f(x: int) -> None:
+    """Doc
+    string"""
+    # comment
+    if x is not None and x > 0x10:
+        return 'it''s' + "a\"b" + str(1.5e3)
+class C: pass

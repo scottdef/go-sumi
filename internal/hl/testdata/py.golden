@@ -1,0 +1,7 @@
+<span class="k">def</span> f(x: int) -&gt; <span class="k">None</span>:
+    <span class="s">&quot;&quot;&quot;Doc
+    string&quot;&quot;&quot;</span>
+    <span class="c"># comment</span>
+    <span class="k">if</span> x <span class="k">is</span> <span class="k">not</span> <span class="k">None</span> <span class="k">and</span> x &gt; <span class="n">0x10</span>:
+        <span class="k">return</span> <span class="s">'it'</span><span class="s">'s'</span> + <span class="s">&quot;a\&quot;b&quot;</span> + str(<span class="n">1.5e3</span>)
+<span class="k">class</span> C: <span class="k">pass</span>
