@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 is done (the seed). Next up: **T1.2**.
+**Status:** P0 is done (the seed). Next up: **T1.3**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -48,9 +48,10 @@ Notes: seed binary 5.86 MiB (linux/amd64, with X:synctest); without the experime
   - *Accept:* table test of a pure `parse(args) (cmd, opts, error)` function; `sumi -h` exits 0; an unknown subcommand exits 2.
   - *Notes:* a bare word that is neither a subcommand nor an existing dir is an unknown subcommand (`sumi docs` still opens `./docs`). `serve` stubs until T1.9. linux/amd64 6.15 MiB.
 
-- [ ] **T1.2 `internal/mimetab`.**
+- [x] **T1.2 `internal/mimetab`.**
   - *Do:* an extension→type table for about 40 types (html, css, js, mjs, json, md, txt, svg, png, jpg, gif, webp, ico, wasm, woff2, mp4, webm, mp3, ogg, pdf, xml, csv, go, c, h, py, sh, toml, yaml, …); unknown extensions get `application/octet-stream`; text types get `; charset=utf-8`.
   - *Accept:* a test for every entry; verify.sh's `mime`-import check passes.
+  - *Notes:* 47 extensions; `IsText` added for the editor. Binary unchanged (not linked yet).
 
 - [ ] **T1.3 `internal/server`: hardened http.Server.**
   - *Do:*
