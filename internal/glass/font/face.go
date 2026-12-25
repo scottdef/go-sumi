@@ -20,6 +20,9 @@ func (f *Font) Face(size float64, cache *Cache) *Face {
 	return &Face{Font: f, Size: size, scale: size / float64(f.unitsPerEm), cache: cache}
 }
 
+// Index maps r to its glyph in the face's font.
+func (fc *Face) Index(r rune) GlyphID { return fc.Font.Index(r) }
+
 // Ascent, Descent and LineGap are in px; Descent is positive, below the
 // baseline.
 func (fc *Face) Ascent() float64  { return float64(fc.Font.ascent) * fc.scale }
