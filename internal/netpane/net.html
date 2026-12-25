@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>sumi · Network</title>
+<link rel="stylesheet" href="/net/net.css">
+<script src="/echarts.min.js"></script>
+<script src="/net/net.js" defer></script>
+</head>
+<body>
+<section id="sim">
+  <h2>Estimate <small>sim: the real net/http stack over a simulated link, on the fake clock</small></h2>
+  <form method="get" action="/net" class="link">
+    <input type="hidden" name="run" value="1">
+    {{template "profiles" .}}
+    <label>Mbit/s <input name="mbit" value="{{.Sim.mbit}}" size="6"></label>
+    <label>latency <input name="latency" value="{{.Sim.latency}}" size="6"></label>
+    <label>window KiB <input name="window" value="{{.Sim.window}}" size="5"></label>
+    <label>clients <input name="clients" value="{{.Sim.clients}}" size="4"></label>
+    <label>MiB each <input name="mib" value="{{.Sim.mib}}" size="5"></label>
+    <button>Estimate</button>
+  </form>
+  {{with .Err}}<pre class="bad">{{.}}</pre>{{end}}
+  {{with .Report}}<pre id="report">{{.}}</pre>{{end}}
+  {{.SimChart}}
+</section>
+<section id="tunnel">
+  <h2>Tunnel <small>real TCP through the same link model, on the wall clock; listens on 127.0.0.1 only</small></h2>
+  <form id="tun" class="link">
+    {{template "profiles" .}}
+    <label>Mbit/s <input name="mbit" value="{{.Link.mbit}}" size="6"></label>
+    <label>latency <input name="latency" value="{{.Link.latency}}" size="6"></label>
+    <label>window KiB <input name="window" value="{{.Link.window}}" size="5"></label>
+    <label>port <input name="port" value="0" size="5" title="0 picks a free port"></label>
+    <label>to <input name="to" value="{{.To}}" size="18" title="the one address this tunnel relays to"></label>
+    <button>Start</button>
+  </form>
+  <pre id="tun-msg" class="bad" hidden></pre>
+  {{if .Tunnels}}<table id="tunnels">
+    <tr><th>#</th><th>listens on</th><th>relays to</th><th>link</th><th>up</th><th>down</th><th></th></tr>
+    {{range .Tunnels}}<tr data-id="{{.ID}}"><td>{{.ID}}</td><td>{{.Listen}}</td><td>{{.To}}</td><td>{{.Rate}}</td>
+      <td class="up">–</td><td class="down">–</td><td><button type="button" data-stop="{{.ID}}">Stop</button></td></tr>
+    {{end}}</table>
+  <p class="none">The preview origin answers only its own Host (PLAN §6), so a browser pointed at a tunnel to it is refused;
+    send the Host it expects, e.g. <code>curl -H 'Host: {{$.To}}' http://{{(index .Tunnels 0).Listen}}/</code></p>
+  {{.LiveChart}}{{else}}<p class="none">No tunnels. Start one to see its meters; point a browser or curl at its address.</p>{{end}}
+</section>
+</body>
+</html>
+{{define "profiles"}}<label>profile <select class="profile">{{range .Profiles}}
+      <option data-mbit="{{.Mbit}}" data-latency="{{.Latency}}">{{.Name}}</option>{{end}}
+      <option value="" selected>custom</option></select></label>{{end}}

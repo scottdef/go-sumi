@@ -21,12 +21,13 @@ const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 's
 	"connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 // CSP is the UI page's policy when preview is its preview origin
-// ("http://127.0.0.1:Q"); with none, frames fall back to 'self'.
+// ("http://127.0.0.1:Q"). It may frame that origin, and its own (the
+// Network pane at /net); with no preview, frames fall back to 'self'.
 func CSP(preview string) string {
 	if preview == "" {
 		return csp
 	}
-	return csp + "; frame-src " + preview
+	return csp + "; frame-src 'self' " + preview
 }
 
 type asset struct {

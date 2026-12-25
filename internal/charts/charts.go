@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/base64"
+	"html/template"
 	"net/http"
 	"regexp"
 	"strings"
@@ -54,12 +55,14 @@ type Series struct {
 	X, Y []float64
 }
 
-// Line is a line chart of series on value axes, drawing from Script.
-func Line(title, subtitle, xName, yName string, ss ...Series) *charts.Line {
+// Line is a line chart of series on value axes, drawing from Script. id
+// is its element's id (and echarts.getInstanceByDom finds it there); ""
+// picks one.
+func Line(id, title, subtitle, xName, yName string, ss ...Series) *charts.Line {
 	c := charts.NewLine()
 	c.SetGlobalOptions(
 		charts.WithInitializationOpts(opts.Initialization{
-			PageTitle: title, AssetsHost: "/", Width: "100%", Height: "360px", Renderer: "svg",
+			PageTitle: title, AssetsHost: "/", Width: "100%", Height: "360px", Renderer: "svg", ChartID: id,
 		}),
 		charts.WithAnimation(false),
 		charts.WithTitleOpts(opts.Title{Title: title, Subtitle: subtitle}),
@@ -92,8 +95,8 @@ func CSP(page []byte) string {
 		sum := sha256.Sum256(m[1])
 		src.WriteString(" 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'")
 	}
-	return "default-src 'none'; script-src 'self'" + src.String() + "; style-src 'unsafe-inline'; img-src 'self' data:; " +
-		"base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+	return "default-src 'none'; script-src 'self'" + src.String() + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+		"connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
 }
 
 // Write renders c as a whole page with its CSP.
@@ -102,12 +105,25 @@ func Write(w http.ResponseWriter, c render.Renderer) error {
 	if err := c.Render(&b); err != nil {
 		return err
 	}
+	return Send(w, b.Bytes(), "")
+}
+
+// Snippet is c's element and inline script, to place in a page of one's
+// own; send that page with Send so its CSP admits the script.
+func Snippet(c render.Renderer) template.HTML {
+	s := c.RenderSnippet()
+	return template.HTML(s.Element + s.Script)
+}
+
+// Send writes an HTML page holding charts, under CSP(page) plus extra
+// directives (such as "; frame-src 'self'").
+func Send(w http.ResponseWriter, page []byte, extra string) error {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
-	h.Set("Content-Security-Policy", CSP(b.Bytes()))
+	h.Set("Content-Security-Policy", CSP(page)+extra)
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
-	_, err := w.Write(b.Bytes())
+	_, err := w.Write(page)
 	return err
 }

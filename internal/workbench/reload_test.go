@@ -231,7 +231,7 @@ func TestPreviewOrigin(t *testing.T) {
 	}
 	resp = b.do(t, "GET", b.base+"/", "", nil)
 	resp.Body.Close()
-	if csp := resp.Header.Get("Content-Security-Policy"); !strings.HasSuffix(csp, "; frame-src "+b.preview) {
+	if csp := resp.Header.Get("Content-Security-Policy"); !strings.HasSuffix(csp, "; frame-src 'self' "+b.preview) {
 		t.Errorf("UI CSP %q", csp)
 	}
 	resp = b.do(t, "GET", b.preview+"/a.md?render", "", nil)

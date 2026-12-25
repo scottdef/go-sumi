@@ -529,7 +529,7 @@ function onCtl(e) {
   if (verb === 'preview') return showPreview(arg, true);
   if (verb === 'put') return save();
   if (verb === 'get' && st.path) return isDirty() ? say('Get: unsaved changes here; save or use reload', true) : reopen();
-  if (verb === 'pane') say('the Network pane arrives with T3.5');
+  if (verb === 'pane') document.getElementById('netpane').open = true;
 }
 
 async function startPreview() {

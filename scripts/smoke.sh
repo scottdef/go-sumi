@@ -3,6 +3,7 @@
 #   always:   handshake, page and ls over curl
 #   always:   the preview origin serves testdata/site and renders its README
 #   always:   the chart page names no script but the embedded /echarts.min.js, under a hashed CSP
+#   always:   the Network pane's estimate matches `sumi sim` with the same flags (T3.5)
 #   chromium or google-chrome on PATH: --headless --dump-dom shows the rendered tree,
 #             the ES-module demo page running in the preview, and the chart page
 #             drawn with nothing fetched from outside 127.0.0.1 (else SKIP)
@@ -48,6 +49,12 @@ grep -qi "^content-security-policy: default-src 'none'; script-src 'self' 'sha25
 js=$(curl -fsS -b "$tmp/jar" "$base/echarts.min.js" | wc -c)
 (( js > 1000000 )) || { echo "smoke: /echarts.min.js is $js bytes" >&2; exit 1; }
 echo "ok   chart page uses only the embedded echarts.min.js ($js bytes) under a hashed CSP"
+flags=(-mbit 20 -latency 40ms -window 256 -clients 4 -mib 5)
+"$tmp/sumi" sim "${flags[@]}" | grep -v '^cost' > "$tmp/sim.cli"
+curl -fsS -b "$tmp/jar" "$base/net?run=1&mbit=20&latency=40ms&window=256&clients=4&mib=5" |
+  sed -n '/<pre id="report">/,/<\/pre>/p' | sed 's/^ *<pre id="report">//; s/<\/pre>.*//' | grep -v '^cost' | grep . > "$tmp/sim.pane"
+diff "$tmp/sim.cli" "$tmp/sim.pane" >&2 || { echo "smoke: the Network pane's estimate differs from sumi sim" >&2; exit 1; }
+echo "ok   Network pane estimate matches sumi sim ($(sed -n 's/^estimate  //p' "$tmp/sim.cli"))"
 
 browser=$(command -v chromium || command -v chromium-browser || command -v google-chrome || command -v google-chrome-stable || true)
 if [[ -n $browser ]]; then
@@ -80,5 +87,5 @@ if [[ -n ${SMOKE_SHOT:-} ]] && command -v firefox >/dev/null; then
   [[ -s $SMOKE_SHOT ]] && echo "ok   screenshot in $SMOKE_SHOT (firefox)" || echo "SKIP screenshot (firefox failed)"
 fi
 
-if command -v node >/dev/null; then node internal/ui/testdata/check.js
+if command -v node >/dev/null; then node internal/ui/testdata/check.js; node internal/netpane/testdata/check.js
 else echo "SKIP sumi.js checks (no node on PATH)"; fi

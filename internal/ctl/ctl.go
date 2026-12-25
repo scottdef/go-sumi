@@ -65,7 +65,7 @@ func New(env Env) *Server {
 		"Mem":     {"Mem: memory and runtime figures", mem},
 		"Exit":    {"Exit: stop sumi", exit},
 		"Sim":     {"Sim [sim flags]: estimate a transfer on the fake clock (as sumi sim)", simulate},
-		"Tunnel":  {"Tunnel: open the Network pane's tunnel form", tunnel},
+		"Tunnel":  {"Tunnel: open the Network pane (sim estimates, shaped tunnels)", tunnel},
 		"Help":    {"Help: this list", help},
 	}
 	return s
@@ -466,7 +466,7 @@ func simulate(s *Server, c Context, args []string, w io.Writer) error {
 
 func tunnel(s *Server, c Context, args []string, w io.Writer) error {
 	s.ui("pane", "network tunnel")
-	fmt.Fprintln(w, "the Network pane runs tunnels; from a shell: sumi tunnel -listen ADDR -to ADDR [link flags]")
+	fmt.Fprintln(w, "opened the Network pane; from a shell: sumi tunnel -listen ADDR -to ADDR [link flags]")
 	return nil
 }
 

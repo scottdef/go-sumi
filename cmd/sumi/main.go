@@ -204,18 +204,6 @@ func cmdTunnel(args []string, stdout, stderr io.Writer) int {
 		}
 	}()
 	fmt.Fprintf(stdout, "tunnel %s → %s at %g Mbit/s, %v\n", *listen, *to, float64(bps)/1e6, lat)
-	for {
-		c, err := ln.Accept()
-		if err != nil {
-			return 1
-		}
-		go func() {
-			u, err := net.Dial("tcp", *to)
-			if err != nil {
-				c.Close()
-				return
-			}
-			l.Splice(c, u)
-		}()
-	}
+	l.Forward(ln, *to)
+	return 1
 }

@@ -39,12 +39,15 @@ func TestAsset(t *testing.T) {
 }
 
 func TestPage(t *testing.T) {
-	c := Line("t <b>", "line one\nline two", "s", "Mbit/s", Series{"a", []float64{1, 2, 3}, []float64{4, 5, 6}})
+	c := Line("", "t <b>", "line one\nline two", "s", "Mbit/s", Series{"a", []float64{1, 2, 3}, []float64{4, 5, 6}})
 	w := httptest.NewRecorder()
 	if err := Write(w, c); err != nil {
 		t.Fatal(err)
 	}
 	page := w.Body.String()
+	if !strings.Contains(string(Snippet(Line("live", "t", "", "s", "y"))), `id="live"`) {
+		t.Errorf("snippet lacks its id")
+	}
 	// Every external reference is the embedded script, at this origin.
 	srcs := regexp.MustCompile(`(?:src|href)="([^"]*)"`).FindAllStringSubmatch(page, -1)
 	if len(srcs) != 1 || srcs[0][1] != Script {

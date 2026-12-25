@@ -1,0 +1,15 @@
+/* net.css — the Network pane's page, in sumi's palette. */
+:root { --bg: #fbfaf7; --fg: #1d1c1a; --dim: #6b6862; --line: #dedad2; --accent: #2b4a6f; --bad: #9b2c1f;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1b1b1a; --fg: #e9e6df; --dim: #9a968e; --line: #3a3936; --accent: #8fb3dd; --bad: #ef8a7a; } }
+body { margin: 0; padding: 8px 14px; background: var(--bg); color: var(--fg); font: 13px/1.45 system-ui, sans-serif; }
+h2 { font-size: 14px; margin: 10px 0 6px; } h2 small { color: var(--dim); font-weight: normal; margin-left: 6px; }
+section + section { border-top: 1px solid var(--line); margin-top: 10px; }
+form.link { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+input, select, button { font: inherit; } input { font-family: var(--mono); }
+pre { font: 12px/1.45 var(--mono); margin: 8px 0; padding: 6px 10px; border-left: 2px solid var(--accent); overflow: auto; }
+pre.bad { border-color: var(--bad); color: var(--bad); }
+table { border-collapse: collapse; margin: 8px 0; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 2px 10px 2px 0; border-bottom: 1px solid var(--line); } th { color: var(--dim); font-weight: normal; }
+.none { color: var(--dim); }
+.container { margin-top: 4px; }

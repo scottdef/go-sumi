@@ -50,7 +50,7 @@ func TestHandler(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	if w.Header().Get("Content-Security-Policy") != CSP("http://127.0.0.1:5001") ||
-		!strings.HasSuffix(w.Header().Get("Content-Security-Policy"), "; frame-src http://127.0.0.1:5001") || !strings.Contains(w.Body.String(), `id="tree"`) ||
+		!strings.HasSuffix(w.Header().Get("Content-Security-Policy"), "; frame-src 'self' http://127.0.0.1:5001") || !strings.Contains(w.Body.String(), `id="tree"`) ||
 		!strings.Contains(w.Body.String(), `id="preview"`) {
 		t.Errorf("index: %v", w.Header())
 	}

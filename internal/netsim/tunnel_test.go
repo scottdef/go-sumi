@@ -55,3 +55,46 @@ func TestRealTunnel(t *testing.T) {
 	}
 	t.Logf("256 KiB through a real 4 Mbit/s tunnel: %v (model %v), metered %d bytes", el, want, l.Up.Bytes())
 }
+
+// Forward relays to its one upstream; closing the listener ends it and the
+// connections it holds.
+func TestForward(t *testing.T) {
+	sink, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer sink.Close()
+	go func() {
+		for {
+			c, err := sink.Accept()
+			if err != nil {
+				return
+			}
+			go func() { io.Copy(c, c); c.Close() }() // echo
+		}
+	}()
+	front, _ := net.Listen("tcp", "127.0.0.1:0")
+	l := &Link{Latency: time.Millisecond}
+	ended := make(chan error)
+	go func() { ended <- l.Forward(front, sink.Addr().String()) }()
+
+	c, err := net.Dial("tcp", front.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Write([]byte("hello"))
+	buf := make([]byte, 5)
+	if _, err := io.ReadFull(c, buf); err != nil || string(buf) != "hello" {
+		t.Fatalf("echo through the tunnel: %q %v", buf, err)
+	}
+	front.Close()
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Forward did not return after its listener closed")
+	}
+	c.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, err := c.Read(buf); err == nil {
+		t.Fatal("a held connection stayed open after the tunnel stopped")
+	}
+	if l.Up.Bytes() != 5 || l.Down.Bytes() != 5 {
+		t.Errorf("metered up %d, down %d", l.Up.Bytes(), l.Down.Bytes())
+	}
+}

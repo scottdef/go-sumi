@@ -50,6 +50,9 @@ Run sumi on a copy of `testdata/site/` for these.
 - [ ] Ticking **console** in the preview bar reloads the page with the bridge: its `console.log`/`warn`/`error`, uncaught errors and unhandled rejections appear in +Errors. Unticked, nothing is forwarded and the page is served byte for byte.
 - [ ] Ctrl-Shift-F searches the tree; clicking a `path:line` hit (or a `file.go:12:` line from an `-exec` build) opens the file there.
 - [ ] The tag line: double-click **Mem**; select `Look readme` and press Enter; `sumi ctl open <file>` from a terminal opens it in the page.
+- [ ] **Network** (below the panes) opens the Network pane. Pick 3G, Estimate: the report matches `sumi sim -mbit 1.6 -latency 150ms` in a terminal, and the throughput chart draws.
+- [ ] Start a tunnel (4G, to the preview address); `curl -H 'Host: <preview>' http://127.0.0.1:<port>/somefile` moves the live meters and the chart; Stop ends it. `sumi ctl Tunnel` opens the pane.
+- [ ] With the browser's network tools open, the Network pane and `/chart/sim` fetch nothing from outside 127.0.0.1.
 - [ ] In the preview's own console (pick the iframe's context), `parent.document` throws SecurityError, and `fetch(<UI origin>/api/ls)` fails.
 
 ## Security spot checks

@@ -77,7 +77,7 @@ func SimChart() http.Handler {
 		for i, t := range at {
 			x[i] = t.Seconds()
 		}
-		c := charts.Line("sim: estimated throughput", strings.TrimSpace(rep.String()), "s (virtual)", "Mbit/s",
+		c := charts.Line("", "sim: estimated throughput", strings.TrimSpace(rep.String()), "s (virtual)", "Mbit/s",
 			charts.Series{Name: "throughput", X: x, Y: mbit})
 		charts.Write(w, c)
 	})

@@ -5,6 +5,8 @@ package netpane
 import (
 	"bytes"
 	"net/http/httptest"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -40,5 +42,35 @@ func TestSimChart(t *testing.T) {
 		if w.Code != code {
 			t.Errorf("%s: %d %s", q, w.Code, w.Body)
 		}
+	}
+}
+
+// T3.5's Accept: the pane's estimate is sumi sim's, for the same flags.
+func TestPaneMatchesSim(t *testing.T) {
+	p := &Pane{Tunnels: &Tunnels{}}
+	w := httptest.NewRecorder()
+	p.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/net?run=1&mbit=1.6&latency=150ms&window=256&clients=3&mib=2", nil))
+	got := regexp.MustCompile(`(?s)<pre id="report">(.*?)</pre>`).FindStringSubmatch(w.Body.String())
+	if w.Code != 200 || got == nil {
+		t.Fatalf("%d, no report:\n%s", w.Code, w.Body)
+	}
+	s, _ := Spec([]string{"-mbit=1.6", "-latency=150ms", "-window=256", "-clients=3", "-mib=2"})
+	r, _ := sim.Transfer(s)
+	var want bytes.Buffer
+	sim.Report(&want, s, r)
+	g, wl := strings.Split(got[1], "\n"), strings.Split(want.String(), "\n")
+	if len(g) != len(wl) || !slices.Equal(g[:4], wl[:4]) || !strings.HasPrefix(g[4], "cost      real ") {
+		t.Errorf("pane:\n%s\nsumi sim:\n%s", got[1], want.String())
+	}
+	if !strings.Contains(w.Body.String(), `id="estimate"`) || strings.Count(w.Header().Get("Content-Security-Policy"), "'sha256-") != 1 {
+		t.Errorf("estimate chart or its CSP hash missing")
+	}
+	if !strings.Contains(w.Body.String(), `name="mbit" value="1.6"`) {
+		t.Errorf("the form does not keep the flags it ran")
+	}
+	w = httptest.NewRecorder()
+	p.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/net?run=1&clients=0", nil))
+	if !strings.Contains(w.Body.String(), `<pre class="bad">`) {
+		t.Errorf("a refused spec shows no error")
 	}
 }
