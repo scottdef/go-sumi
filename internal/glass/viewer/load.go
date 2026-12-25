@@ -31,7 +31,7 @@ h1, h2, h3, h4 { line-height: 1.25; margin: 22px 0 8px }
 img { max-width: 100% }
 code, pre { font-family: monospace; font-size: 14px; background: #f3f1ec }
 code { padding: 1px 4px }
-pre { padding: 10px 14px; line-height: 1.45 }
+pre { padding: 10px 14px; line-height: 1.45; white-space: pre-wrap } /* no sideways scrolling here */
 pre code { padding: 0; background: transparent }
 blockquote { margin: 14px 0; padding: 0 14px; color: #6f6b63; border-left: 3px solid #e2ded6 }
 table { border-collapse: collapse; margin: 10px 0 }
