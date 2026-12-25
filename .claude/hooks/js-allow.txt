@@ -1,0 +1,4 @@
+# JavaScript frameworks and libraries agreed during planning, one per line.
+# ask-guard.py asks before code references any framework it knows that is
+# not listed here. Add a line only after the human approves it.
+echarts   # T3.4: go-echarts' bundled ECharts 5.4.3, vendored in internal/charts/assets

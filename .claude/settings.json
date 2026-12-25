@@ -1,16 +1,95 @@
 {
-  "env": { "GOTOOLCHAIN": "local" },
+  "env": {
+    "GOTOOLCHAIN": "local"
+  },
   "permissions": {
     "allow": [
-      "Bash(go build:*)", "Bash(go test:*)", "Bash(go vet:*)", "Bash(go run:*)",
-      "Bash(go version:*)", "Bash(go env:*)", "Bash(go list:*)", "Bash(go doc:*)",
-      "Bash(go tool pprof:*)", "Bash(gofmt:*)",
-      "Bash(scripts/verify.sh:*)", "Bash(scripts/build.sh:*)", "Bash(scripts/fuzz.sh:*)",
-      "Bash(scripts/rssgate.sh:*)", "Bash(scripts/smoke.sh:*)", "Bash(scripts/profile.sh:*)",
-      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git add:*)", "Bash(git commit:*)"
+      "Bash(go build:*)",
+      "Bash(go test:*)",
+      "Bash(go vet:*)",
+      "Bash(go run:*)",
+      "Bash(go version:*)",
+      "Bash(go env:*)",
+      "Bash(go list:*)",
+      "Bash(go doc:*)",
+      "Bash(go tool pprof:*)",
+      "Bash(gofmt:*)",
+      "Bash(scripts/verify.sh:*)",
+      "Bash(scripts/build.sh:*)",
+      "Bash(scripts/fuzz.sh:*)",
+      "Bash(scripts/rssgate.sh:*)",
+      "Bash(scripts/smoke.sh:*)",
+      "Bash(scripts/profile.sh:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ],
+    "ask": [
+      "Bash(sudo *)",
+      "Bash(sudoedit *)",
+      "Bash(su *)",
+      "Bash(doas *)",
+      "Bash(pkexec *)",
+      "Bash(run0 *)",
+      "Bash(npm *)",
+      "Bash(npx *)",
+      "Bash(yarn *)",
+      "Bash(pnpm *)",
+      "Bash(pnpx *)",
+      "Bash(bun *)",
+      "Bash(bunx *)",
+      "Bash(deno *)",
+      "Bash(corepack *)",
+      "Bash(git remote add *)",
+      "Bash(git remote set-url *)",
+      "Bash(aws *)",
+      "Bash(gcloud *)",
+      "Bash(gsutil *)",
+      "Bash(az *)",
+      "Bash(kubectl *)",
+      "Bash(helm *)",
+      "Bash(pulumi *)",
+      "Bash(tofu *)",
+      "Bash(flyctl *)",
+      "Bash(vercel *)",
+      "Bash(netlify *)",
+      "Bash(heroku *)",
+      "Bash(doctl *)",
+      "Bash(wrangler *)",
+      "Bash(firebase *)",
+      "Bash(supabase *)",
+      "Bash(docker push *)",
+      "Bash(docker login *)",
+      "Bash(stripe *)",
+      "Bash(paypal *)",
+      "Bash(coinbase *)",
+      "Edit(.claude/**)",
+      "mcp__claude-in-chrome__form_input",
+      "mcp__claude-in-chrome__file_upload",
+      "mcp__claude-in-chrome__javascript_tool"
     ],
     "deny": [
-      "Bash(go get:*)", "Bash(go mod edit:*)", "Bash(git push:*)", "Bash(gh:*)", "Bash(terraform:*)"
+      "Bash(go get:*)",
+      "Bash(go mod edit:*)",
+      "Bash(git push:*)",
+      "Bash(gh:*)",
+      "Bash(terraform:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/ask-guard.py\"",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }
