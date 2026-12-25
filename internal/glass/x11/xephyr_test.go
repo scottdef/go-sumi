@@ -1,3 +1,5 @@
+//go:build !plan9 && !windows
+
 package x11
 
 import (
@@ -7,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"syscall"
 	"testing"
 	"time"
 
@@ -34,7 +37,19 @@ func TestXephyr(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	t.Cleanup(func() {
+		// SIGTERM, not Kill: Xephyr removes its socket and lock file only
+		// when it exits on its own.
+		cmd.Process.Signal(syscall.SIGTERM)
+		done := make(chan struct{})
+		go func() { cmd.Wait(); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			cmd.Process.Kill()
+			<-done
+		}
+	})
 	sock := fmt.Sprintf("/tmp/.X11-unix/X%d", n)
 	for i := 0; ; i++ {
 		if _, err := os.Stat(sock); err == nil {

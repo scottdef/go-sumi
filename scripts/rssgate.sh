@@ -8,6 +8,8 @@
 #   5. CPU over 10 s idle                                     ≤ 1 tick
 #   6. sumi tui in a pty (T4.3): idle VmRSS, then a 4 MiB file opened, paged, edited and
 #      saved through its mapping, then VmHWM and idle CPU, the same gates
+#   7. sumi-glass headless on PLAN.md at 1920×1080 (T5.8): idle VmRSS ≤ 18 MiB,
+#      paged through, VmHWM ≤ 24 MiB, idle CPU
 # Builds its own binary with the release flags, so a stale dist/ is never gated.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -117,4 +119,34 @@ gate "tui idle CPU over 5s" $(( $(ticks) - t0 )) 1 ticks
 key '\x11'
 wait $spid || { echo "rssgate: sumi tui exited badly"; exit 1; }
 spid= pid=
+
+# sumi glass (T5.8): PLAN.md at 1920×1080 on the headless screen, which
+# paints every frame and drops it, with keys on stdin. Its idle gate is
+# 18 MiB (decided by the human, 25 Dec 2026): about 9 MiB of it is the
+# binary's own resident pages. Peak keeps the 24 MiB gate.
+GLASS_IDLE_KIB=$((18 << 10))
+gbin=$tmp/sumi-glass
+CGO_ENABLED=0 GOEXPERIMENT=synctest go build -trimpath -buildvcs=false -tags glass -ldflags='-s -w -buildid=' -o "$gbin" ./cmd/sumi
+mkdir -p "$tmp/docs"
+cp docs/PLAN.md docs/TASKS.md "$tmp/docs/"
+mkfifo "$tmp/gkeys"
+"$gbin" glass -backend headless -size 1920x1080 "$tmp/docs/PLAN.md" < "$tmp/gkeys" > "$tmp/glass.out" 2>&1 &
+pid=$!
+exec 5> "$tmp/gkeys"
+sleep 1.5
+gate "glass idle VmRSS" "$(kib VmRSS)" $GLASS_IDLE_KIB KiB
+t0=$(ticks)
+for _ in $(seq 100); do printf '\e[6~' >&5; done          # PgDn ×100: the whole page
+for _ in $(seq 60); do printf 'k' >&5; done               # and back up a little
+sleep 1.5
+(( $(ticks) - t0 > 0 )) || { echo "rssgate: glass drew nothing"; exit 1; }
+echo "ok   glass: PLAN.md at 1920×1080, paged ×100 and back"
+gate "glass peak VmHWM" "$(kib VmHWM)" $PEAK_KIB KiB
+gate "glass VmRSS after paging" "$(kib VmRSS)" $GLASS_IDLE_KIB KiB
+t0=$(ticks)
+sleep 5
+gate "glass idle CPU over 5s" $(( $(ticks) - t0 )) 1 ticks
+printf q >&5
+wait $pid || { echo "rssgate: sumi glass exited badly:"; cat "$tmp/glass.out"; exit 1; }
+pid=
 exit $fails

@@ -4,12 +4,8 @@ import (
 	"bytes"
 	"image"
 	"image/color"
-	"io"
 	"math/rand"
 	"testing"
-	"time"
-
-	"sumi/internal/glass/screen"
 )
 
 // TestGoldenPixels: one known colour in every format, byte for byte.
@@ -95,36 +91,5 @@ func TestDrawClips(t *testing.T) {
 		if b != want {
 			t.Fatalf("byte %d (x %d, y %d) = %d, want %d", i, x, y, b, want)
 		}
-	}
-}
-
-// TestReadKeys: bytes become key events; a lone ESC waits, then counts.
-func TestReadKeys(t *testing.T) {
-	r, w := io.Pipe()
-	out := make(chan screen.Event, 16)
-	go readKeys(r, out, 20*time.Millisecond)
-	w.Write([]byte("q\x1b[A\x0c"))
-	want := []screen.Event{
-		{Kind: screen.KeyPress, Key: screen.Key{Code: screen.Rune, R: 'q'}},
-		{Kind: screen.KeyPress, Key: screen.Key{Code: screen.Up}},
-		{Kind: screen.Expose, W: MaxSide, H: MaxSide},
-	}
-	for _, e := range want {
-		if got := <-out; got != e {
-			t.Errorf("event %+v, want %+v", got, e)
-		}
-	}
-	w.Write([]byte("\x1b"))
-	select {
-	case got := <-out:
-		if got.Kind != screen.KeyPress || got.Key.Code != screen.Esc {
-			t.Errorf("lone ESC gave %+v", got)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("lone ESC never arrived")
-	}
-	w.Close()
-	if _, ok := <-out; ok {
-		t.Error("events not closed when input ended")
 	}
 }

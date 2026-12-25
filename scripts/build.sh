@@ -16,4 +16,15 @@ for t in $targets; do
     -ldflags "-s -w -buildid= -X main.version=$ver" \
     -o "dist/sumi-$os-$arch$ext" ./cmd/sumi
 done
+# sumi-glass (PLAN §5.11, T5.8): sumi plus glass, the renderer that needs
+# no browser. X11 works on every Unix; the framebuffer only on Linux.
+# GLASS=0 skips it.
+glass_targets=${GLASS_TARGETS:-"linux/amd64 linux/arm64 linux/riscv64 freebsd/amd64 openbsd/amd64"}
+[[ ${GLASS:-1} == 0 ]] && glass_targets=
+for t in $glass_targets; do
+  os=${t%/*} arch=${t#*/}
+  CGO_ENABLED=0 GOOS=$os GOARCH=$arch GOEXPERIMENT=$exp go build -trimpath -buildvcs=false -tags "glass $tags" \
+    -ldflags "-s -w -buildid= -X main.version=$ver" \
+    -o "dist/sumi-glass-$os-$arch" ./cmd/sumi
+done
 (cd dist && sha256sum sumi-* > SHA256SUMS)

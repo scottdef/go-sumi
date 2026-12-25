@@ -4,3 +4,7 @@ sumi-linux-arm64        16777216
 sumi-darwin-arm64       16777216
 sumi-windows-amd64.exe  16777216
 sumi-plan9-amd64        16777216
+# sumi-glass: sumi plus its own renderer (PLAN §5.11, phase table: ≤ 20 MiB)
+sumi-glass-linux-amd64  20971520
+sumi-glass-linux-arm64  20971520
+sumi-glass-freebsd-amd64 20971520

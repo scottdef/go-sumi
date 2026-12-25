@@ -49,12 +49,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "tunnel":
 		return cmdTunnel(o.rest, stdout, stderr)
 	case "version":
-		fmt.Fprintf(stdout, "sumi %s synctest=%v\n", version, bubble.Available)
+		fmt.Fprintf(stdout, "sumi %s synctest=%v glass=%v\n", version, bubble.Available, glassBuilt)
 		return 0
 	case "serve":
 		return cmdServe(o.rest, stdout, stderr)
 	case "tui":
 		return cmdTUI(o, stdout, stderr)
+	case "glass":
+		return cmdGlass(o.rest, stdout, stderr)
 	case "ctl":
 		return cmdCtl(o.rest, os.Stdin, stdout, stderr)
 	}

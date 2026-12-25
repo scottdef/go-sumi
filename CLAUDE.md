@@ -34,7 +34,7 @@ Markdown/HTML/CSS/JS preview in the host browser, plus a network lab (`sumi sim`
 3. **Every file operation goes through `internal/root`.** Never pass a user-supplied path to `os.Open`, `os.Create` or `os.Rename`.
 4. **Every UI route goes through `guard.Wrap`.** The preview origin is read-only: GET and HEAD, plus its own Host check.
 5. **Bind to 127.0.0.1 by default.** Only `sumi serve -addr` and `sumi tunnel -listen` may bind elsewhere, and only when the user asks.
-6. **Budgets.** The ceiling is 32 MiB of disk and RAM. CI gates: binary ≤ 16 MiB, idle RSS ≤ 12 MiB, peak RSS ≤ 24 MiB. `budget.Apply(20)` sets `GOMAXPROCS=2`, the 20 MiB soft heap limit and `GOGC=50`. Stream file I/O; never read a whole user file into memory to serve or save it.
+6. **Budgets.** The ceiling is 32 MiB of disk and RAM. CI gates: binary ≤ 16 MiB, idle RSS ≤ 12 MiB, peak RSS ≤ 24 MiB. `sumi-glass` (sumi plus glass) has its own: binary ≤ 20 MiB (PLAN §9) and idle RSS ≤ 18 MiB (the human's decision, 25 Dec 2026); its peak gate is the same 24 MiB. `budget.Apply(20)` sets `GOMAXPROCS=2`, the 20 MiB soft heap limit and `GOGC=50`. Stream file I/O; never read a whole user file into memory to serve or save it.
 7. **Output is text by default.** `-json` is an option, never the default (Acme and Plan 9 lineage).
 
 ## Code that runs in a synctest bubble (internal/bubble, netsim, sim, and their tests)

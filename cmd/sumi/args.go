@@ -25,6 +25,7 @@ var subcommands = []struct{ name, args, help string }{
 	{"", "[dir]", "workbench on dir (default .) in the host browser"},
 	{"serve", "[-addr 127.0.0.1:8080] [-spa] [dir]", "static web server only; read-only"},
 	{"tui", "[-autosave] [dir]", "terminal face: tree, editor, Markdown and HTML previews"},
+	{"glass", "[-backend auto|x11|fb] [file|dir]", "documents in sumi's own renderer, no browser (sumi-glass)"},
 	{"ctl", "[-json] [-pid N] <command> [args…] | -", "talk to a running sumi (sumi ctl help lists commands)"},
 	{"sim", "[link flags] [-clients N] [-mib M] [-jitter D] [-loss %] [-seed N] [-hop spec]...", "estimate a transfer on the fake clock"},
 	{"tunnel", "-listen A -to B [link flags]", "shape and meter real TCP"},
@@ -70,7 +71,7 @@ func parse(args []string) (string, opts, error) {
 	switch pos[0] {
 	case "help":
 		return "", o, flag.ErrHelp
-	case "serve", "tui", "ctl", "sim", "tunnel", "version":
+	case "serve", "tui", "glass", "ctl", "sim", "tunnel", "version":
 		o.rest = pos[1:]
 		return pos[0], o, nil
 	}
