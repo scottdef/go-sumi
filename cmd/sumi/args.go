@@ -24,7 +24,7 @@ type opts struct {
 var subcommands = []struct{ name, args, help string }{
 	{"", "[dir]", "workbench on dir (default .) in the host browser"},
 	{"serve", "[-addr 127.0.0.1:8080] [-spa] [dir]", "static web server only; read-only"},
-	{"tui", "[dir]", "terminal face (arrives in P4)"},
+	{"tui", "[dir]", "terminal face: tree, editor, Markdown and HTML previews"},
 	{"ctl", "[-json] [-pid N] <command> [args…] | -", "talk to a running sumi (sumi ctl help lists commands)"},
 	{"sim", "[link flags] [-clients N] [-mib M]", "estimate a transfer on the fake clock"},
 	{"tunnel", "-listen A -to B [link flags]", "shape and meter real TCP"},

@@ -175,9 +175,9 @@ func Run(r Rawer, f func() error) error {
 	return f()
 }
 
-// sizeQuery asks a VT terminal for its size: save the cursor, move it as
+// SizeQuery asks a VT terminal for its size: save the cursor, move it as
 // far down and right as it goes, ask where it is, and restore it.
-const sizeQuery = "\x1b7\x1b[9999;9999H\x1b[6n\x1b8"
+const SizeQuery = "\x1b7\x1b[9999;9999H\x1b[6n\x1b8"
 
 // parseCPR finds a cursor position report (ESC [ rows ; cols R) in b. It
 // returns the size and b without the report, or ok false and b unchanged
@@ -225,7 +225,7 @@ func digits(b []byte, i int) (int, int, bool) {
 // must be raw, or the reply waits for Enter and echoes, and nothing else
 // may Read meanwhile, or it could take the reply.
 func querySize(t *Term) (Size, error) {
-	if _, err := t.out.WriteString(sizeQuery); err != nil {
+	if _, err := t.out.WriteString(SizeQuery); err != nil {
 		return Size{}, err
 	}
 	t.pmu.Lock()

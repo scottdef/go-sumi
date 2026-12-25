@@ -6,6 +6,8 @@
 #      then a search across 100 MiB of text (T3.2), then a charted sim estimate (T3.4)
 #   4. VmHWM                                                  ≤ PEAK_KIB (24 MiB)
 #   5. CPU over 10 s idle                                     ≤ 1 tick
+#   6. sumi tui in a pty (T4.3): idle VmRSS, then a 4 MiB file opened, paged, edited and
+#      saved through its mapping, then VmHWM and idle CPU, the same gates
 # Builds its own binary with the release flags, so a stale dist/ is never gated.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,8 +16,8 @@ export GOTOOLCHAIN=local
 IDLE_KIB=$((12 << 10)) PEAK_KIB=$((24 << 10)) IDLE_SECS=${IDLE_SECS:-10}
 
 tmp=$(mktemp -d)
-pid=
-trap '[[ -n $pid ]] && kill $pid 2>/dev/null; rm -rf "$tmp"' EXIT
+pid= spid=
+trap '[[ -n $pid ]] && kill $pid 2>/dev/null; [[ -n $spid ]] && kill $spid 2>/dev/null; rm -rf "$tmp"' EXIT
 bin=$tmp/sumi
 CGO_ENABLED=0 GOEXPERIMENT=synctest go build -trimpath -buildvcs=false -ldflags='-s -w -buildid=' -o "$bin" ./cmd/sumi
 mkdir -p "$tmp/tree/docs"
@@ -85,4 +87,34 @@ sleep 1 # let the last connections close
 t0=$(ticks)
 sleep "$IDLE_SECS"
 gate "idle CPU over ${IDLE_SECS}s" $(( $(ticks) - t0 )) 1 ticks
+
+# The terminal face, in a pty from script(1), with keys through a fifo.
+kill $pid; wait $pid 2>/dev/null || true; pid=
+if ! command -v script >/dev/null; then echo "SKIP tui gates (no script(1))"; exit $fails; fi
+mkfifo "$tmp/keys"
+script -qfc "$bin tui $tmp/tree" /dev/null < "$tmp/keys" > "$tmp/tui.out" 2>&1 &
+spid=$!
+exec 3> "$tmp/keys"
+for _ in $(seq 100); do
+  pid=$(pgrep -n -f "^$bin tui" || true)
+  [[ -n $pid ]] && break
+  sleep 0.05
+done
+[[ -n $pid ]] || { echo "rssgate: sumi tui didn't start"; exit 1; }
+sleep 1
+gate "tui idle VmRSS" "$(kib VmRSS)" $IDLE_KIB KiB
+key() { printf "$1" >&3; sleep 0.2; }
+size0=$(stat -c %s "$tmp/tree/text/t1.txt")
+key '\e[B'; key '\r'; key '\r'          # text/, then text/t1.txt (4 MiB)
+for _ in $(seq 50); do printf '\e[6~' >&3; done; sleep 0.5
+key 'x'; key '\x13'; sleep 0.5             # type, then ^S: a streamed save of 4 MiB
+(( $(stat -c %s "$tmp/tree/text/t1.txt") == size0 + 1 )) || { echo "rssgate: tui didn't save the edit"; exit 1; }
+echo "ok   tui: opened, paged ×50, edited and saved a 4 MiB file"
+gate "tui peak VmHWM" "$(kib VmHWM)" $PEAK_KIB KiB
+t0=$(ticks)
+sleep 5
+gate "tui idle CPU over 5s" $(( $(ticks) - t0 )) 1 ticks
+key '\x11'
+wait $spid || { echo "rssgate: sumi tui exited badly"; exit 1; }
+spid= pid=
 exit $fails

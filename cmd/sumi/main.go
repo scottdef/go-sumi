@@ -21,6 +21,7 @@ import (
 	"sumi/internal/netsim"
 	"sumi/internal/sim"
 	"sumi/internal/static"
+	"sumi/internal/tui"
 	"sumi/internal/workbench"
 )
 
@@ -53,8 +54,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "serve":
 		return cmdServe(o.rest, stdout, stderr)
 	case "tui":
-		fmt.Fprintln(stderr, "sumi tui: arrives in P4")
-		return 2
+		return cmdTUI(o, stdout, stderr)
 	case "ctl":
 		return cmdCtl(o.rest, os.Stdin, stdout, stderr)
 	}
@@ -156,6 +156,33 @@ func cmdServe(args []string, stdout, stderr io.Writer) int {
 	defer stop()
 	if err := static.Run(ctx, static.Config{Dir: dir, Addr: *addr, SPA: *spa, Out: stdout}); err != nil {
 		fmt.Fprintln(stderr, "sumi serve:", err)
+		return 1
+	}
+	return 0
+}
+
+// sumi tui: the terminal face. It needs the terminal on both ends, so a
+// test's captured stdout never puts the real terminal into raw mode.
+func cmdTUI(o opts, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
+	if code, ok := parseSub(fs, o.rest, stdout, stderr); !ok {
+		return code
+	}
+	if fs.NArg() > 1 {
+		fmt.Fprintln(stderr, "sumi tui: one directory at most")
+		return 2
+	}
+	dir := "."
+	if fs.NArg() == 1 {
+		dir = fs.Arg(0)
+	}
+	out, ok := stdout.(*os.File)
+	if !ok {
+		fmt.Fprintln(stderr, "sumi tui: needs a terminal on stdin and stdout")
+		return 1
+	}
+	if err := tui.Run(tui.Config{Dir: dir, RO: o.ro, In: os.Stdin, Out: out}); err != nil {
+		fmt.Fprintln(stderr, "sumi", err)
 		return 1
 	}
 	return 0
