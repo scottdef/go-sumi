@@ -165,6 +165,7 @@ func cmdServe(args []string, stdout, stderr io.Writer) int {
 // test's captured stdout never puts the real terminal into raw mode.
 func cmdTUI(o opts, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
+	auto := fs.Bool("autosave", false, "save 2 s after typing stops; while saves fail, retry with backoff for up to 5 min")
 	if code, ok := parseSub(fs, o.rest, stdout, stderr); !ok {
 		return code
 	}
@@ -181,7 +182,7 @@ func cmdTUI(o opts, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "sumi tui: needs a terminal on stdin and stdout")
 		return 1
 	}
-	if err := tui.Run(tui.Config{Dir: dir, RO: o.ro, In: os.Stdin, Out: out}); err != nil {
+	if err := tui.Run(tui.Config{Dir: dir, RO: o.ro, Autosave: *auto, In: os.Stdin, Out: out}); err != nil {
 		fmt.Fprintln(stderr, "sumi", err)
 		return 1
 	}

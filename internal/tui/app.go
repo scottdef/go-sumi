@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"sumi/internal/autosave"
 	"sumi/internal/piece"
 	"sumi/internal/root"
 )
@@ -75,7 +76,8 @@ type App struct {
 	editH     int
 
 	// The preview.
-	ver   int // bumps on every change to the text
+	ver   int  // bumps on every change to the text
+	auto  bool // autosave is on: the status line says so
 	pv    []Line
 	pvVer int
 	pvW   int
@@ -489,17 +491,61 @@ func (a *App) save() {
 		a.msg = "read-only"
 		return
 	}
+	n, err := a.write()
+	if err != nil {
+		a.msg = "save failed: " + err.Error()
+		return
+	}
+	a.msg = fmt.Sprintf("saved %s, %d bytes", a.path, n)
+}
+
+// write saves the buffer over its file, keeping the file's permissions.
+func (a *App) write() (int64, error) {
 	perm := fs.FileMode(0o644)
 	if fi, err := a.root.Stat(a.path); err == nil {
 		perm = fi.Mode().Perm()
 	}
 	n := a.buf.Len()
 	if err := a.root.WriteFrom(a.path, io.NewSectionReader(a.buf, 0, n), n, perm); err != nil {
-		a.msg = "save failed: " + err.Error()
-		return
+		return 0, err
 	}
 	a.dirty = false
-	a.msg = fmt.Sprintf("saved %s, %d bytes", a.path, n)
+	return n, nil
+}
+
+// Edits is a count that changes whenever the open text does, and Dirty
+// says whether it is unsaved: together, when autosave has work.
+func (a *App) Edits() int  { return a.ver }
+func (a *App) Dirty() bool { return a.dirty }
+
+// SetAutosave marks the status line: the editor saves on its own.
+func (a *App) SetAutosave(on bool) { a.auto = on && !a.ro }
+
+// AutoSave is autosave's save: unsaved text is written, and there is
+// nothing to do (no error) when the text is already saved.
+func (a *App) AutoSave() error {
+	if a.buf == nil || a.ro || !a.dirty {
+		return nil
+	}
+	n, err := a.write()
+	if err == nil {
+		a.msg = fmt.Sprintf("autosaved %s, %d bytes", a.path, n)
+	}
+	return err
+}
+
+// AutoNote shows what autosave's retries are doing.
+func (a *App) AutoNote(e autosave.Event) {
+	switch e.Kind {
+	case autosave.Saved:
+		if e.Tries > 1 && a.msg != "" {
+			a.msg += fmt.Sprintf(", after %d tries", e.Tries)
+		}
+	case autosave.Retrying:
+		a.msg = fmt.Sprintf("autosave failed (try %d): %v; again in %v", e.Tries, e.Err, e.Wait)
+	case autosave.GaveUp:
+		a.msg = fmt.Sprintf("autosave gave up after %d tries: %v; ^S saves", e.Tries, e.Err)
+	}
 }
 
 func (a *App) previewKey(k Key) {
@@ -749,6 +795,9 @@ func (a *App) drawStatus(g *Grid, y int) {
 		left += a.path
 		if a.dirty {
 			left += " [+]"
+		}
+		if a.auto {
+			left += " [auto]"
 		}
 	} else {
 		left += "sumi"

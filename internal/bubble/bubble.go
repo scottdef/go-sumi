@@ -7,6 +7,7 @@ package bubble
 
 import (
 	"fmt"
+	"sync"
 	"testing/synctest"
 )
 
@@ -19,13 +20,22 @@ const Available = true
 // once every goroutine f started has exited. A deadlock comes back as an
 // error instead of killing the process. A panic in any other goroutine of
 // the bubble still crashes, so simulated goroutines must recover their own.
+// Whatever f wrote is safe to read once Run returns.
 func Run(f func()) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("bubble: %v", r)
 		}
 	}()
-	synctest.Run(f)
+	// In Go 1.24 the race detector sees no edge from f's return to Run's,
+	// so a result f stores last reads as a race. This handoff is that edge.
+	var handoff sync.Mutex
+	synctest.Run(func() {
+		defer func() { handoff.Lock(); handoff.Unlock() }()
+		f()
+	})
+	handoff.Lock()
+	handoff.Unlock()
 	return nil
 }
 

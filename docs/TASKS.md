@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0, P1, P2 and P3 are done (P3 with one flagged deviation: T3.7 gates LAN at 15%; the browser checklist, now including P2 and P3, still needs two human runs). Next up: **T4.5**.
+**Status:** P0 through P4 are done (P3 with one flagged deviation: T3.7 gates LAN at 15%; the browser checklist, now including P2 and P3, still needs two human runs; P4's terminal checks on macOS, the BSDs, Windows and Plan 9 need a human or the CI matrix). Next up: **P5 (optional) or P6**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -238,7 +238,12 @@ P2 gate status: save → reload 50.7 ms worst ✓ · ES-module page runs ✓ (he
 - [x] **T4.4** Chained Links (`netsim.Chain(links...)`), plus jitter and loss from a seeded `math/rand/v2` PCG. *Accept:* the same seed gives byte-identical reports.
   - *Notes:* netsim.Path/Chain (hops joined by net.Pipe, each with its own bottleneck, window, noise and meters); Link.Jitter/Loss/Seed with a PCG per connection and direction, seeded by Listener.DialTag's tag (sim tags each client) or first-wire order. Same-instant frames are batched and placed in stream order, which removed the scheduler-tie nondeterminism (stress: 30/30 identical at GOMAXPROCS 1, 2, 8, 20 and -race; before, about 1 in 30 differed). Loss = resend + one RTT, no cwnd cut (optimistic; the report says so). sim: -jitter -loss -seed -hop; Report = Estimate + cost, and plain reports are byte-identical to T4.3's. Fixed on the way: sim read Link.Down before the last delivery was counted (bubble.Wait first; TestPageLoadByHand's byte check had gone flaky), and htmltext walked all 256 nested prefixes per line (deep quotes under -race 1.70 s → 0.31 s). linux/amd64 11,399,316 B (+45 KiB), windows 11,740,672 B; noisy 8-client sim peak RSS 14.4 MiB. LAN compare row stays at ~+13% under -race (15% gate, as flagged in P3).
 
-- [ ] **T4.5** `sim.Cost(f func())` reports virtual duration, CPU, allocations and peak RSS. Use it on autosave's offline retry policy.
+- [x] **T4.5** `sim.Cost(f func())` reports virtual duration, CPU, allocations and peak RSS. Use it on autosave's offline retry policy.
+  - *Notes:* sumi had no autosave, so (the human's choice at the time, 25 Dec 2026) it gained an opt-in one: new internal/autosave, Policy{Idle 2 s, First 1 s doubling, Max 30 s, GiveUp 5 min}; Policy.Run is the one driver, on plain timers. sumi tui -autosave runs it on a goroutine whose saves are requests the UI loop answers, so the buffer stays single-threaded; [auto] in the status line, retries and giving up shown there, the buffer stays [+] until a save works, and -ro turns it off. sim.Cost(f) dry-runs f in a bubble: virtual time, real time, CPU, allocations, peak RSS and its growth. Its use: offline from the start, autosave gives up after 14 tries at exactly 4m33s, a dry run of 27 µs and 1.6 KiB. Tests: exact-time bubble tests for debounce, backoff then success, give-up, edits while failing, stop; Cost on panics, deadlocks and a 90 min sleep; the app half; and TestTUIAutosave on the real binary, where the directory goes read-only so the first two autosaves fail, the third works, and one ^Q quits. bubble.Run now hands f's writes to the caller through a mutex, since the 1.24 race detector sees no edge at synctest.Run's return. linux/amd64 11,415,700 B (+16 KiB), windows 11,752,960 B. rssgate: idle 9.3 MiB, peak 15.6 MiB; tui idle 8.5 MiB, tui peak 14.9 MiB; idle CPU 0.
+
+Phase gate P4 (PLAN §8): usable over ssh on a headless 2-core machine; the same seed gives identical runs.
+
+P4 gate status: same seed, identical runs ✓ (netsim to the nanosecond, sim reports byte for byte, at GOMAXPROCS 1 to 20 and under -race; smoke.sh diffs two CLI runs) · terminal face ✓ on Linux in a real pty (script(1), as ssh gives one; GOMAXPROCS=2 by budget.Apply): raw mode and exact restore, open, edit, save, autosave, quit; tui idle 8.5 MiB, peak 14.9 MiB, idle CPU 0. Open: the terminal on macOS, the BSDs, Windows and Plan 9 is vetted, not run; an ssh session to a real 2-core box is a human check.
 
 ## P5 — glass (optional, §5.11)
 

@@ -79,3 +79,73 @@ func TestTUIEndToEnd(t *testing.T) {
 		t.Errorf("terminal mode before and after: %q", modes)
 	}
 }
+
+// TestTUIAutosave: with -autosave, typing is saved without ^S, a save
+// that fails (the directory turned read-only) is retried, and ^Q then
+// quits at once because nothing is unsaved.
+func TestTUIAutosave(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds the binary")
+	}
+	if _, err := exec.LookPath("script"); err != nil {
+		t.Skip("no script(1) to make a pty")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores the read-only directory")
+	}
+	bin := filepath.Join(t.TempDir(), "sumi")
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "a.md"), []byte("# Hi\n"), 0o644)
+	defer os.Chmod(dir, 0o755)
+
+	c := exec.Command("script", "-qec", "stty cols 100 rows 30; "+bin+" tui -autosave "+dir+"; echo exit=$?", "/dev/null")
+	keys, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Stdin = keys
+	var out bytes.Buffer
+	c.Stdout, c.Stderr = &out, &out
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	keys.Close()
+	done := make(chan error, 1)
+	go func() { done <- c.Wait() }()
+	read := func() string { b, _ := os.ReadFile(filepath.Join(dir, "a.md")); return string(b) }
+
+	time.Sleep(400 * time.Millisecond)
+	w.Write([]byte("\r")) // open a.md
+	time.Sleep(400 * time.Millisecond)
+	os.Chmod(dir, 0o555) // the first saves fail: at 2 s, then the retry 1 s later
+	w.Write([]byte("hi "))
+	time.Sleep(3500 * time.Millisecond)
+	if got := read(); got != "# Hi\n" {
+		t.Fatalf("saved %q into a read-only directory", got)
+	}
+	os.Chmod(dir, 0o755) // the retry 2 s after that works
+	time.Sleep(2500 * time.Millisecond)
+	if got := read(); got != "hi # Hi\n" {
+		t.Errorf("after the retry the file is %q", got)
+	}
+	w.Write([]byte("\x11")) // one ^Q: nothing unsaved
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("script: %v\n%q", err, out.String())
+		}
+	case <-time.After(10 * time.Second):
+		c.Process.Kill()
+		t.Fatalf("one ^Q didn't quit, so the text was still unsaved\n%q", out.String())
+	}
+	w.Close()
+	if !strings.Contains(out.String(), "exit=0") {
+		t.Errorf("exit status: %q", out.String())
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+		t.Errorf("left behind: %v", entries)
+	}
+}

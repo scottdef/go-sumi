@@ -6,7 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"sumi/internal/autosave"
 	"sumi/internal/root"
 )
 
@@ -278,4 +280,56 @@ func FuzzApp(f *testing.F) {
 			}
 		}
 	})
+}
+
+// Autosave's half in the app: it saves only unsaved text, says so, and
+// shows the policy's retries; ^Q quits at once once autosave has saved.
+func TestAutoSave(t *testing.T) {
+	r := testTree(t, map[string]string{"a.md": "# Hi\n"})
+	x := newHarness(t, r, false, 100, 12)
+	x.app.SetAutosave(true)
+	if err := x.app.AutoSave(); err != nil {
+		t.Fatalf("nothing open: %v", err)
+	}
+	x.keys(enter)
+	v := x.app.Edits()
+	x.keys("ok ")
+	if x.app.Edits() == v || !x.app.Dirty() || !strings.Contains(x.row(11), "a.md [+] [auto]") {
+		t.Fatalf("edits %d→%d dirty %v status %q", v, x.app.Edits(), x.app.Dirty(), x.row(11))
+	}
+
+	dir := r.Dir()
+	os.Chmod(dir, 0o555) // the save's temp file can't be made: as if the disk went away
+	err := x.app.AutoSave()
+	os.Chmod(dir, 0o755)
+	if err == nil {
+		t.Skip("a read-only directory still took the save (running as root?)")
+	}
+	x.app.AutoNote(autosave.Event{Kind: autosave.Retrying, Tries: 1, Err: err, Wait: time.Second})
+	if !x.app.Dirty() || !strings.Contains(x.draw(), "autosave failed (try 1)") || !strings.Contains(x.app.msg, "again in 1s") {
+		t.Fatalf("after a failed autosave: dirty %v, %q", x.app.Dirty(), x.app.msg)
+	}
+	x.app.AutoNote(autosave.Event{Kind: autosave.GaveUp, Tries: 14, Err: err})
+	if !strings.Contains(x.app.msg, "gave up after 14 tries") || !strings.Contains(x.app.msg, "^S saves") {
+		t.Fatalf("gave up: %q", x.app.msg)
+	}
+
+	if err := x.app.AutoSave(); err != nil {
+		t.Fatal(err)
+	}
+	x.app.AutoNote(autosave.Event{Kind: autosave.Saved, Tries: 2})
+	got, _ := os.ReadFile(filepath.Join(dir, "a.md"))
+	if string(got) != "ok # Hi\n" || x.app.Dirty() || x.app.msg != "autosaved a.md, 8 bytes, after 2 tries" {
+		t.Fatalf("file %q dirty %v msg %q", got, x.app.Dirty(), x.app.msg)
+	}
+	x.keys(ctrlQ)
+	if !x.app.Quit() {
+		t.Fatal("^Q should quit at once after an autosave")
+	}
+
+	ro := newHarness(t, r, true, 100, 12)
+	ro.app.SetAutosave(true)
+	if ro.app.auto || strings.Contains(ro.draw(), "[auto]") {
+		t.Fatal("read-only: no autosave")
+	}
 }

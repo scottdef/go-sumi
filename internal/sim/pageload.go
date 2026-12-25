@@ -114,7 +114,8 @@ func (p *Page) check() error {
 	return nil
 }
 
-// cost runs f and adds what it cost the host to res.
+// cost runs f and adds what it cost the host to res. (Cost is the same
+// for any func, run in a bubble of its own.)
 func cost(res *PageResult, f func()) error {
 	var m0, m1 runtime.MemStats
 	runtime.ReadMemStats(&m0)
