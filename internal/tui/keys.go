@@ -35,6 +35,10 @@ type Key struct {
 	Size struct{ Cols, Rows int }
 }
 
+// ParseKeys is parseKeys for glass's framebuffer console, which reads
+// the same terminal input.
+func ParseKeys(b []byte, final bool) (keys []Key, rest []byte) { return parseKeys(b, final) }
+
 // parseKeys turns terminal input into keys. A sequence cut off at the end
 // of b comes back in rest, unless final is set: then a lone ESC is the
 // Esc key and a partial sequence is dropped. Unknown sequences are

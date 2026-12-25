@@ -55,7 +55,14 @@ func servePreview(t *testing.T, files map[string]int) (*preview.Preview, string)
 func TestEstimateVsMeasure(t *testing.T) {
 	pv, addr := servePreview(t, testSite)
 	for _, p := range Profiles {
-		row := Compare(pv, addr, p, "/", testAssets, 3)
+		// Compare keeps the fastest run. A LAN load takes about 12 ms, so
+		// three runs can all land while verify's other packages hold the
+		// CPU; fifteen take a fifth of a second and find a quiet moment.
+		runs := 3
+		if p.Name == "LAN" {
+			runs = 15
+		}
+		row := Compare(pv, addr, p, "/", testAssets, runs)
 		if row.Err != "" || row.Failed != 0 {
 			t.Fatalf("%s: %s, %d failed", p.Name, row.Err, row.Failed)
 		}
