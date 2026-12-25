@@ -57,6 +57,7 @@ var assets = func() map[string]asset {
 type Pane struct {
 	Tunnels  *Tunnels
 	Upstream string
+	Preview  Source // for the page-load estimate; nil hides it
 }
 
 func (p *Pane) Handler() http.Handler {
@@ -106,6 +107,7 @@ func (p *Pane) page(w http.ResponseWriter, r *http.Request) {
 		Err, Report, To     string
 		SimChart, LiveChart template.HTML
 		Tunnels             []*Tunnel
+		Load                *Load
 	}{
 		Profiles: Profiles,
 		Sim:      defaults(func(fs *flag.FlagSet) { sim.Flags(fs) }, q),
@@ -113,6 +115,7 @@ func (p *Pane) page(w http.ResponseWriter, r *http.Request) {
 		To:       p.Upstream,
 		Tunnels:  p.Tunnels.List(),
 	}
+	d.Load = estimateLoad(p.Preview, p.Upstream, q.Has("load"))
 	if q.Has("run") {
 		q.Del("run")
 		d.Report, d.SimChart, d.Err = estimate(q)

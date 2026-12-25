@@ -24,6 +24,8 @@ eq([unquote('a/b.md'), unquote('"has space.md"'), unquote('"new\\nline"'), unquo
 pv.origin = 'http://127.0.0.1:9';
 eq([previewURL('d/a b.md', 's1'), previewURL('x.html', 's1'), previewURL('a.md')],
   ['http://127.0.0.1:9/d/a%20b.md?render&_sumi=s1', 'http://127.0.0.1:9/x.html?_sumi=s1', 'http://127.0.0.1:9/a.md?render'], 'preview URLs');
+eq([previewURL('site/index.html', 's1'), previewURL('index.html'), previewURL('myindex.html')],
+  ['http://127.0.0.1:9/site/?_sumi=s1', 'http://127.0.0.1:9/', 'http://127.0.0.1:9/myindex.html'], 'index.html framed as its directory');
 pv.console = true;
 eq([previewURL('x.html', 's1'), previewURL('a.md', 's1'), previewURL('x.html')],
   ['http://127.0.0.1:9/x.html?_sumi=s1&sumi-console', 'http://127.0.0.1:9/a.md?render&_sumi=s1', 'http://127.0.0.1:9/x.html'], 'console bridge only on HTML pages in the frame');

@@ -143,7 +143,7 @@ func Run(ctx context.Context, c Config) error {
 	files := &api.API{Root: r, RO: c.RO}
 	commands := ctl.New(ctl.Env{API: files, Exec: c.Exec, UI: events.Send, Exit: exit, Sim: c.Sim, Preview: "http://" + paddr})
 	tunnels := &netpane.Tunnels{Send: events.Send}
-	net := &netpane.Pane{Tunnels: tunnels, Upstream: paddr}
+	net := &netpane.Pane{Tunnels: tunnels, Upstream: paddr, Preview: pv}
 	srv := server.New(Handler(r, s, Options{RO: c.RO, Preview: "http://" + paddr, Events: events, Ctl: commands, API: files, Net: net}))
 	srv.RegisterOnShutdown(events.Close) // open event streams would hold Shutdown for its whole wait
 	srv.RegisterOnShutdown(tunnels.Close)

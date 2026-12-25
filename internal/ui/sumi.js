@@ -407,7 +407,8 @@ function closeFile() {
 // the server tells us when a file the frame's page loaded has changed.
 
 const MD = /\.(md|markdown)$/i;
-const previewURL = (p, sid) => pv.origin + '/' + encPath(p) + (MD.test(p) ? '?render' : '') + (sid ? (MD.test(p) ? '&' : '?') + '_sumi=' + sid : '') +
+// An index.html is framed as its directory: asking for the file itself costs a redirect.
+const previewURL = (p, sid) => pv.origin + '/' + encPath(p).replace(/(^|\/)index\.html$/, '$1') + (MD.test(p) ? '?render' : '') + (sid ? (MD.test(p) ? '&' : '?') + '_sumi=' + sid : '') +
   (sid && pv.console && !MD.test(p) ? '&sumi-console' : ''); // the opt-in console bridge (T3.3)
 
 // showPreview follows .md and .html files; any other file keeps the page

@@ -30,3 +30,15 @@ func TestSpec(t *testing.T) {
 		t.Errorf("stray argument accepted")
 	}
 }
+
+func TestURLPath(t *testing.T) {
+	for name, want := range map[string]string{
+		"index.html": "/", "site/index.html": "/site/", "site/notindex.html": "/site/notindex.html", "myindex.html": "/myindex.html",
+		"README.md": "/README.md?render", "docs/a b.markdown": "/docs/a%20b.markdown?render", ".sumi/md.css": "/.sumi/md.css",
+		"lib/x?.js": "/lib/x%3F.js",
+	} {
+		if got := URLPath(name); got != want {
+			t.Errorf("URLPath(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

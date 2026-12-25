@@ -24,6 +24,16 @@
   {{with .Report}}<pre id="report">{{.}}</pre>{{end}}
   {{.SimChart}}
 </section>
+<section id="load">
+  <h2>Page load <small>the preview frame's last page, replayed through the preview handler, 6 connections per host</small></h2>
+  {{with .Load}}<form method="get" action="/net"><input type="hidden" name="load" value="1">
+    <code>{{.Page}}</code> and the {{.Assets}} file(s) it loaded <button>Estimate page load</button></form>
+    {{if .Rows}}<table id="loads"><tr><th>profile</th><th>document</th><th>page</th><th></th></tr>
+      {{range .Rows}}<tr><td>{{.Profile}}</td><td>{{.Doc}}</td><td>{{.Page}}</td><td>{{if .Err}}{{.Err}}{{else if .Failed}}{{.Failed}} request(s) not 2xx{{end}}</td></tr>{{end}}</table>
+    <p class="none">Transfer time only: TCP handshakes, requests and responses over the link. No DNS, TLS, parsing, layout or
+      script time, so assets a script requests late are counted as requested once the document is in.</p>{{end}}
+  {{else}}<p class="none">Open an .html or .md file in the preview first; its page and what it loads are what gets estimated.</p>{{end}}
+</section>
 <section id="tunnel">
   <h2>Tunnel <small>real TCP through the same link model, on the wall clock; listens on 127.0.0.1 only</small></h2>
   <form id="tun" class="link">
