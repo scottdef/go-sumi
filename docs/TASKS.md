@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0, P1, P2 and P3 are done (P3 with one flagged deviation: T3.7 gates LAN at 15%; the browser checklist, now including P2 and P3, still needs two human runs). Next up: **T4.1**.
+**Status:** P0, P1, P2 and P3 are done (P3 with one flagged deviation: T3.7 gates LAN at 15%; the browser checklist, now including P2 and P3, still needs two human runs). Next up: **T4.2**.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -226,7 +226,9 @@ P2 gate status: save → reload 50.7 ms worst ✓ · ES-module page runs ✓ (he
 
 ## P4 — terminal face and topologies (§5.9, §5.12)
 
-- [ ] **T4.1** Raw terminal mode per OS (Linux TCGETS/TCSETS, BSD and macOS TIOCGETA/TIOCSETA, Windows SetConsoleMode with VT processing, Plan 9 `/dev/consctl`), plus TIOCGWINSZ and SIGWINCH. Always restore the terminal on exit and on panic.
+- [x] **T4.1** Raw terminal mode per OS (Linux TCGETS/TCSETS, BSD and macOS TIOCGETA/TIOCSETA, Windows SetConsoleMode with VT processing, Plan 9 `/dev/consctl`), plus TIOCGWINSZ and SIGWINCH. Always restore the terminal on exit and on panic.
+  - *Notes:* Approved at the P3 checkpoint (24 Dec 2026): no `unsafe`, because `syscall` has no pointer-free wrapper for the termios or window-size ioctls. New `internal/term`. Unix (every `unix` GOOS: Linux, macOS, the BSDs) drives stty(1) on the tty, which does TCGETS/TCSETS or TIOCGETA/TIOCSETA and TIOCGWINSZ for us. `stty -g` saves the mode, `raw -echo -iexten min 1 time 0` is cfmakeraw plus IEXTEN, and the saved string restores it. `stty size` gives the size and SIGWINCH re-reads it. Windows uses `syscall.GetConsoleMode`, plus `SetConsoleMode` through a kernel32 LazyProc (integer arguments only). Input gets VT input with echo, line and processed input off; output gets VT processing, with DISABLE_NEWLINE_AUTO_RETURN dropped on old consoles. The size comes from a VT cursor-position query (GetConsoleScreenBufferInfo would need a pointer), and there are no resize events, so callers re-read Size on redraw. Plan 9 writes rawon and rawoff to /dev/consctl; its size comes from $COLUMNS/$LINES (vt(1)), else 80x24. `Run(r, f)` restores on return, on panic (then re-panics, so the trace prints on a sane terminal) and on SIGTERM/SIGHUP (Windows: Interrupt/SIGTERM; Plan 9: interrupt/hangup), exiting 1. Restore is idempotent and never waits on a read. Tests: TestPTY re-runs the test binary under util-linux script(1) in a real pty and checks with stty that raw mode clears icanon, echo, isig, iexten and opost; that Restore gives back the exact `stty -g` string, twice over; Size is 101x33 after `stty cols 101 rows 33`; a resize arrives as 120x40; and the terminal is restored after a panic and after SIGTERM. Run is also tested with a fake; parseCPR has table tests and FuzzCPR. vet is clean for windows, plan9, darwin, freebsd and openbsd. Nothing links term until T4.3, so binaries are unchanged: linux/amd64 11,202,708 bytes, windows 11,544,576. rssgate: peak 14.2 MiB, idle CPU 0.
+
 - [ ] **T4.2** Piece-table buffer over an mmap'd original, with undo snapshots. FuzzEdit checks it against a naive `[]byte` model.
 - [ ] **T4.3** Panes, back-buffer diff drawing, and Markdown and HTML previews as ANSI text.
 - [ ] **T4.4** Chained Links (`netsim.Chain(links...)`), plus jitter and loss from a seeded `math/rand/v2` PCG. *Accept:* the same seed gives byte-identical reports.
