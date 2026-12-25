@@ -30,7 +30,7 @@ Markdown/HTML/CSS/JS preview in the host browser, plus a network lab (`sumi sim`
 ## Hard rules
 
 1. **Dependencies.** Only the standard library, plus `github.com/go-echarts/go-echarts/v2`, which arrives in task T3.4 and no earlier. No `golang.org/x/...`, no testify, no other module. `verify.sh` checks the linked dependencies with `go version -m`.
-2. **Banned in sumi's code:** `mime` (it reads host files at runtime; use `internal/mimetab`), `text/template` for HTML (use `html/template`), and `unsafe`.
+2. **Banned in sumi's code:** `mime` (it reads host files at runtime; use `internal/mimetab`) and `text/template` for HTML (use `html/template`). **`unsafe` is treated like the standard library (D5)**, except where security is the primary concern: it stays banned in `cmd/`, `tools/`, the PLAN §6 control packages (root, guard, session, server, static, preview, api, ui, workbench, ctl, launch, mimetab, search) and every parser of untrusted bytes (md, hl, tui, glass's html and css). `verify.sh` holds that list; add a new package to it when security is its main job. Where `unsafe` is used, say why in a comment.
 3. **Every file operation goes through `internal/root`.** Never pass a user-supplied path to `os.Open`, `os.Create` or `os.Rename`.
 4. **Every UI route goes through `guard.Wrap`.** The preview origin is read-only: GET and HEAD, plus its own Host check.
 5. **Bind to 127.0.0.1 by default.** Only `sumi serve -addr` and `sumi tunnel -listen` may bind elsewhere, and only when the user asks.

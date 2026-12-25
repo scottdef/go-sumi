@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"syscall"
+	"time"
+	"unsafe"
 )
 
 // Console mode bits (wincon.h).
@@ -19,9 +21,26 @@ const (
 	disableNewlineAutoReturn = 0x0008
 )
 
-// SetConsoleMode takes only integers, so calling it through the DLL needs
-// no unsafe; syscall exports GetConsoleMode but not this one.
-var setConsoleMode = syscall.NewLazyDLL("kernel32.dll").NewProc("SetConsoleMode")
+// syscall exports GetConsoleMode but neither of these.
+var (
+	kernel32                   = syscall.NewLazyDLL("kernel32.dll")
+	setConsoleMode             = kernel32.NewProc("SetConsoleMode")
+	getConsoleScreenBufferInfo = kernel32.NewProc("GetConsoleScreenBufferInfo")
+)
+
+// consoleScreenBufferInfo is CONSOLE_SCREEN_BUFFER_INFO (wincon.h): five
+// COORD/SMALL_RECT/WORD fields, all 16-bit, so Go lays it out the same.
+type consoleScreenBufferInfo struct {
+	sizeX, sizeY                           int16
+	cursorX, cursorY                       int16
+	attributes                             uint16
+	left, top, right, bottom               int16
+	maximumWindowSizeX, maximumWindowSizeY int16
+}
+
+// resizePoll is how often Resize re-reads the window: a console in VT
+// input mode delivers no WINDOW_BUFFER_SIZE_EVENT to ReadFile.
+const resizePoll = 500 * time.Millisecond
 
 type state struct{ in, out uint32 }
 
@@ -74,9 +93,28 @@ func restore(t *Term, s state) error {
 	return err2
 }
 
-// size asks the console over VT, since GetConsoleScreenBufferInfo fills a
-// struct through a pointer. It needs raw mode for the reply.
+// unsafe: GetConsoleScreenBufferInfo fills its struct through a pointer.
+func bufferInfo(f *os.File) (Size, error) {
+	var info consoleScreenBufferInfo
+	r, _, err := getConsoleScreenBufferInfo.Call(uintptr(handle(f)), uintptr(unsafe.Pointer(&info)))
+	if r == 0 {
+		return Size{}, fmt.Errorf("term: GetConsoleScreenBufferInfo: %w", err)
+	}
+	// The visible window, not the scrollback buffer.
+	cols, rows := int(info.right-info.left)+1, int(info.bottom-info.top)+1
+	if cols < 1 || rows < 1 {
+		return Size{}, fmt.Errorf("term: console window %dx%d", cols, rows)
+	}
+	return Size{Cols: min(cols, maxDim), Rows: min(rows, maxDim)}, nil
+}
+
+// size reads the console window. If the output is not a console buffer
+// (a VT-speaking pty such as ConPTY's other end), it falls back to asking
+// over VT, which needs raw mode for the reply.
 func size(t *Term) (Size, error) {
+	if s, err := bufferInfo(t.out); err == nil {
+		return s, nil
+	}
 	t.mu.Lock()
 	raw := t.raw
 	t.mu.Unlock()
@@ -86,5 +124,27 @@ func size(t *Term) (Size, error) {
 	return querySize(t)
 }
 
-// watchResize does nothing: a VT-input console reports no resizes.
-func watchResize(t *Term) {}
+// watchResize polls the window size, since no resize event reaches a
+// VT-input console's reads. It never falls back to the VT query, which
+// would race Read for the reply.
+func watchResize(t *Term) {
+	last, err := bufferInfo(t.out)
+	if err != nil {
+		return
+	}
+	go func() {
+		tick := time.NewTicker(resizePoll)
+		defer tick.Stop()
+		for {
+			select {
+			case <-tick.C:
+				if s, err := bufferInfo(t.out); err == nil && s != last {
+					last = s
+					t.sendSize(s)
+				}
+			case <-t.quit:
+				return
+			}
+		}
+	}()
+}

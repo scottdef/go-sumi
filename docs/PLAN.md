@@ -21,7 +21,7 @@
 
 Five decisions shape everything below:
 
-1. **The host's browser draws the pixels.** Running real JavaScript and CSS needs a browser engine. A pure-Go engine with JS is bigger than everything else here combined, and the dependency list rules out existing ones. sumi treats the browser as a display device, the way acme treats `/dev/draw`. Headless machines and Plan 9 get a terminal face. A pure-Go HTML/CSS renderer with no JS is Phase 5 and optional.
+1. **The host's browser draws the pixels.** Running real JavaScript and CSS needs a browser engine. A pure-Go engine with JS is bigger than everything else here combined, and the dependency list rules out existing ones. sumi treats the browser as a display device, the way acme treats `/dev/draw`. Headless machines and Plan 9 get a terminal face. A pure-Go HTML/CSS renderer with no JS is Phase 5, required since D1.
 2. **The standard library's HTTP stack.** At 1 MiB, `net/http` was unaffordable. At 32 MiB it costs 11% of the ceiling, and in exchange sumi gets mature parsing, Range and ETag handling, `httptest`, and a server that runs unchanged inside a synctest bubble.
 3. **32 MiB is a ceiling, not a target.** CI fails at half of it, 16 MiB on disk, so growth is noticed long before the wall. Everything linked at once measures 9.81 MiB on disk and peaks at 15.3 MiB RSS under load (§1).
 4. **Bubbles in the product, not just the tests.** Under Go 1.24's experiment, `synctest.Run` works in an ordinary binary. sumi uses that for deterministic concurrency tests and for estimating transfers instantly. The catch: the experiment no longer exists in Go 1.26 and later, which ties this feature to the version cap (§5.12).
@@ -293,7 +293,7 @@ func Apply(limitMiB int64) {
 | Windows | `K32GetProcessMemoryInfo` | `PeakWorkingSetSize` | `GetProcessTimes` ✓ |
 | Plan 9 | `/proc/$pid/segment` | — | `/proc/$pid/status` |
 
-### 5.11 `glass` (P5, optional)
+### 5.11 `glass` (P5, required: D1)
 
 Same pipeline as revision 1: tokenizer → tree builder → CSS cascade → block and inline layout → paint into `image.RGBA` → fbdev, Plan 9 `/dev/draw`, X11 wire, Wayland `wl_shm`, or Windows GDI. There is still no JavaScript. The larger budget makes room for a self-written TrueType rasterizer (quadratic Béziers into an alpha mask, about 1,500 lines), so glass could use real fonts instead of bitmap ones.
 
@@ -481,7 +481,7 @@ Every in-flight byte is real memory, so `sim` refuses any spec where clients × 
 | **P2 Preview** (2 wk) | preview origin; split view; `md` with spec tests; `hl`; `watch` on three OS families; reload on any loaded file | Markdown edits show ≤ 100 ms after save on 2 cores; an ES-module page runs | peak RSS ≤ 24 MiB |
 | **P3 Acme layer + Network pane** (2 wk) | tag lines, `ctl`, search, console bridge; Network pane with go-echarts; page-load estimate; estimate vs. measure | a page-load estimate within 10% of a shaped real load of the same files | |
 | **P4 Terminal face + topologies** (2–3 wk) | TUI on four OS families; chained Links, seeded jitter and loss; `sim.Cost` | usable over ssh on a headless 2-core machine; same seed gives identical runs | |
-| **P5 Glass** (2–4 mo, optional) | §5.11 | renders sumi's docs legibly on fbdev and X11 | `sumi-glass` ≤ 20 MiB |
+| **P5 Glass** (2–4 mo, required by D1) | §5.11 | renders sumi's docs legibly on fbdev and X11 | `sumi-glass` ≤ 20 MiB |
 | **P6 1.0** (days) | signed checksums, SBOM (`go version -m`), docs, budget dashboard | released | |
 
 ---
@@ -629,6 +629,7 @@ func TestCoalesce(t *testing.T) {
 
 - **The standard library, plus go-echarts from P3.** go-echarts' own go.mod requires testify for its tests. That puts testify in the module graph and go.sum, but not in the binary, which CI confirms with `go version -m`.
 - **Still kept out:** `mime` (it reads the host's mime.types files); `text/template` for HTML (use `html/template`); and anything not on the allowed list.
+- **`unsafe`** counts as part of the standard library (D5, 25 Dec 2026), except in the security-critical packages and untrusted-input parsers that CLAUDE.md rule 2 names, where it stays banned.
 - **upspin:** allowed, but upspin.io requires x/crypto, x/net, x/text, protobuf, blackfriday, yaml.v2, fuse and gziphandler, none of which is on the allowed list. If Upspin trees are ever wanted, they belong in a separate `sumi-upspin` binary.
 
 ---

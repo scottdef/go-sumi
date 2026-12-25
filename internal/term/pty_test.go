@@ -14,7 +14,8 @@ import (
 
 // TestPTY runs this test binary again inside a real pty (util-linux
 // script(1)) and checks, with stty, what raw mode did to the terminal and
-// that every way out restores it.
+// that every way out restores it. The child empties PATH before it calls
+// term, so term must work by system calls alone, with no stty(1) to run.
 func TestPTY(t *testing.T) {
 	if os.Getenv("SUMI_TERM_CHILD") == "1" {
 		child()
@@ -53,7 +54,8 @@ func TestPTY(t *testing.T) {
 		t.Fatalf("child: %v", err)
 	}
 	for _, want := range []string{
-		"raw: -icanon -echo -isig -iexten -opost",
+		"raw: -icanon -echo -isig -iexten -opost -icrnl -ixon -istrip -parenb cs8 min = 1; time = 0;",
+		"no stty needed",
 		"restored", "restore twice: ok",
 		"size: 101x33", "resize: 120x40",
 		"panic restored", "signal restored", "PTY OK",
@@ -73,8 +75,13 @@ func child() {
 	if err != nil {
 		fail("open /dev/tty: %v", err)
 	}
+	sttyPath, err := exec.LookPath("stty")
+	if err != nil {
+		fail("no stty for the checks: %v", err)
+	}
+	os.Setenv("PATH", "") // term itself may not run stty or anything else
 	stty := func(args ...string) string {
-		c := exec.Command("stty", args...)
+		c := exec.Command(sttyPath, args...)
 		c.Stdin = tty
 		out, err := c.Output()
 		if err != nil {
@@ -94,12 +101,17 @@ func child() {
 	}
 	a := " " + strings.Join(strings.Fields(stty("-a")), " ") + " "
 	var got []string
-	for _, m := range []string{"-icanon", "-echo", "-isig", "-iexten", "-opost"} {
+	for _, m := range []string{"-icanon", "-echo", "-isig", "-iexten", "-opost",
+		"-icrnl", "-ixon", "-istrip", "-parenb", "cs8", "min = 1;", "time = 0;"} {
 		if strings.Contains(a, " "+m+" ") {
 			got = append(got, m)
 		}
 	}
 	fmt.Println("raw: " + strings.Join(got, " "))
+	if _, err := exec.LookPath("stty"); err == nil {
+		fail("PATH still finds stty")
+	}
+	fmt.Println("no stty needed")
 	if err := t.Restore(); err != nil {
 		fail("Restore: %v", err)
 	}

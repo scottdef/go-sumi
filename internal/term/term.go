@@ -1,11 +1,12 @@
 // Package term puts the controlling terminal into raw mode and always gives
 // it back: on return, on panic, and on a termination signal.
 //
-// sumi bans unsafe, and Go's syscall package has no pointer-free wrapper
-// for the termios and window-size ioctls, so each OS uses what it offers
-// without one: stty(1) on Unix (it does TCGETS/TCSETS or TIOCGETA/TIOCSETA,
-// and TIOCGWINSZ, for us), GetConsoleMode and SetConsoleMode on Windows,
-// and /dev/consctl on Plan 9.
+// Each OS is driven by its own system interface, with no child process:
+// the termios and window-size ioctls on Linux, macOS and the BSDs
+// (TCGETS/TCSETS or TIOCGETA/TIOCSETA, and TIOCGWINSZ); GetConsoleMode,
+// SetConsoleMode and GetConsoleScreenBufferInfo on Windows; /dev/consctl on
+// Plan 9. Other Unixes, whose syscall package has no ioctl, fall back to
+// stty(1).
 package term
 
 import (
@@ -89,8 +90,9 @@ func (t *Term) Size() (Size, error) { return size(t) }
 
 // Resize returns a channel that receives the new size each time the
 // terminal changes size. Only the latest size is kept if the reader falls
-// behind. On systems with no resize signal (Windows, Plan 9) nothing is
-// ever sent; callers re-read Size when the user asks for a redraw.
+// behind. Unix sends on SIGWINCH and Windows polls the console window
+// twice a second. Plan 9 sends nothing; callers re-read Size when the user
+// asks for a redraw.
 func (t *Term) Resize() <-chan Size {
 	t.resizeOnce.Do(func() {
 		t.resize = make(chan Size, 1)
