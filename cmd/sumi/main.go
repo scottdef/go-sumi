@@ -12,7 +12,6 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"slices"
 	"syscall"
 	"time"
 
@@ -84,20 +83,6 @@ func parseSub(fs *flag.FlagSet, args []string, stdout, stderr io.Writer) (code i
 		return 2, false
 	}
 	return 0, true
-}
-
-type linkFlags struct {
-	mbit    *float64
-	latency *time.Duration
-	window  *int
-}
-
-func addLink(fs *flag.FlagSet) linkFlags {
-	return linkFlags{
-		fs.Float64("mbit", 10, "bottleneck rate, Mbit/s each way (0 = unlimited)"),
-		fs.Duration("latency", 50*time.Millisecond, "one-way latency"),
-		fs.Int("window", 256, "per-connection window, KiB"),
-	}
 }
 
 // sumi serve: the tree as a read-only static site.
@@ -179,37 +164,24 @@ func cmdServe(args []string, stdout, stderr io.Writer) int {
 // sumi sim: estimate a transfer on the fake clock.
 func cmdSim(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("sim", flag.ContinueOnError)
-	lf := addLink(fs)
-	mib := fs.Float64("mib", 10, "MiB per client")
-	clients := fs.Int("clients", 1, "concurrent clients sharing the link")
+	spec := sim.Flags(fs)
 	if code, ok := parseSub(fs, args, stdout, stderr); !ok {
 		return code
 	}
-	s := sim.Spec{Latency: *lf.latency, BitsPerSec: int64(*lf.mbit * 1e6), Window: *lf.window << 10,
-		Clients: *clients, Size: int64(*mib * (1 << 20))}
+	s := spec()
 	r, err := sim.Transfer(s)
 	if err != nil {
 		fmt.Fprintln(stderr, "sumi sim:", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "link      %g Mbit/s · %v one-way · window %d KiB · %d client(s) × %g MiB\n",
-		*lf.mbit, *lf.latency, *lf.window, *clients, *mib)
-	fmt.Fprintf(stdout, "estimate  %v until the last client finished\n", r.Virtual.Round(time.Millisecond))
-	if *clients > 1 {
-		slices.Sort(r.Clients)
-		fmt.Fprintf(stdout, "clients   first %v · median %v · last %v\n", r.Clients[0].Round(time.Millisecond),
-			r.Clients[len(r.Clients)/2].Round(time.Millisecond), r.Clients[len(r.Clients)-1].Round(time.Millisecond))
-	}
-	fmt.Fprintf(stdout, "moved     %.1f MiB\n", float64(r.Bytes)/(1<<20))
-	fmt.Fprintf(stdout, "cost      real %v · cpu %v · alloc %.1f MiB · peak RSS %.1f MiB\n",
-		r.Real.Round(time.Millisecond), r.CPU.Round(time.Millisecond), float64(r.Alloc)/(1<<20), float64(budget.PeakKiB())/1024)
+	sim.Report(stdout, s, r)
 	return 0
 }
 
 // sumi tunnel: shape and meter real TCP on the wall clock, same Link code.
 func cmdTunnel(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("tunnel", flag.ContinueOnError)
-	lf := addLink(fs)
+	link := sim.LinkFlags(fs)
 	listen := fs.String("listen", "127.0.0.1:9000", "local address")
 	to := fs.String("to", "", "upstream host:port")
 	if code, ok := parseSub(fs, args, stdout, stderr); !ok {
@@ -224,13 +196,14 @@ func cmdTunnel(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "sumi tunnel:", err)
 		return 1
 	}
-	l := &netsim.Link{Latency: *lf.latency, BitsPerSec: int64(*lf.mbit * 1e6), Window: *lf.window << 10}
+	lat, bps, win := link()
+	l := &netsim.Link{Latency: lat, BitsPerSec: bps, Window: win}
 	go func() {
 		for range time.Tick(2 * time.Second) {
 			fmt.Fprintf(stdout, "up %d B · down %d B\n", l.Up.Bytes(), l.Down.Bytes())
 		}
 	}()
-	fmt.Fprintf(stdout, "tunnel %s → %s at %g Mbit/s, %v\n", *listen, *to, *lf.mbit, *lf.latency)
+	fmt.Fprintf(stdout, "tunnel %s → %s at %g Mbit/s, %v\n", *listen, *to, float64(bps)/1e6, lat)
 	for {
 		c, err := ln.Accept()
 		if err != nil {

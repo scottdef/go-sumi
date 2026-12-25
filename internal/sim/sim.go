@@ -17,7 +17,14 @@ import (
 )
 
 // MaxInFlight bounds clients × window: every in-flight byte is real memory.
+// One Transfer runs at a time (turn), so the bound holds for the process.
 const MaxInFlight = 16 << 20
+
+// MaxSamples bounds Result.Samples: past it, the series halves its
+// resolution (every other sample, twice the interval).
+const MaxSamples = 1024
+
+var turn = make(chan struct{}, 1)
 
 type Spec struct {
 	Latency    time.Duration // one-way
@@ -26,6 +33,7 @@ type Spec struct {
 	Clients    int           // concurrent downloads sharing the link
 	Size       int64         // bytes per download (ignored if Handler is set)
 	Handler    http.Handler  // what the server runs; nil = Size zero bytes
+	Every      time.Duration // sample delivered bytes this often (virtual time); 0 = no samples
 }
 
 type Result struct {
@@ -35,6 +43,8 @@ type Result struct {
 	Real    time.Duration   // host wall time the simulation took
 	CPU     time.Duration   // host CPU time it took
 	Alloc   uint64          // bytes it allocated
+	Samples []int64         // bytes delivered server→clients by k·Every, k = 1, 2, …
+	Every   time.Duration   // the samples' interval: Spec.Every, doubled each time MaxSamples was reached
 }
 
 // Transfer runs Spec.Clients concurrent GETs. Virtual time models only the
@@ -46,6 +56,8 @@ func Transfer(s Spec) (Result, error) {
 		return res, fmt.Errorf("sim: %d clients × %d KiB window could hold more than %d MiB in flight; "+
 			"the simulation must fit sumi's 32 MiB budget", s.Clients, w>>10, MaxInFlight>>20)
 	}
+	turn <- struct{}{}
+	defer func() { <-turn }()
 	var m0, m1 runtime.MemStats
 	runtime.ReadMemStats(&m0)
 	cpu0, real0 := budget.CPU(), time.Now()
@@ -65,7 +77,27 @@ func Transfer(s Spec) (Result, error) {
 			err error
 		}
 		ch := make(chan done)
+		stop, sampled := make(chan struct{}), make(chan struct{})
 		start := time.Now()
+		go func() { // the sampler: a timer per tick keeps it on the fake clock
+			defer close(sampled)
+			if res.Every = s.Every; s.Every <= 0 {
+				return
+			}
+			for {
+				select {
+				case <-stop:
+					return
+				case <-time.After(res.Every - time.Since(start)%res.Every):
+				}
+				if res.Samples = append(res.Samples, link.Down.Bytes()); len(res.Samples) == MaxSamples {
+					for i := range MaxSamples / 2 { // keep 2e, 4e, …: the grid of the doubled interval
+						res.Samples[i] = res.Samples[2*i+1]
+					}
+					res.Samples, res.Every = res.Samples[:MaxSamples/2], 2*res.Every
+				}
+			}
+		}()
 		for i := range s.Clients {
 			go func() {
 				tr := &http.Transport{DialContext: ln.Dial}
@@ -84,6 +116,8 @@ func Transfer(s Spec) (Result, error) {
 			res.Clients[d.i], res.Virtual = d.d, max(res.Virtual, d.d)
 			errs = append(errs, d.err)
 		}
+		close(stop)
+		<-sampled
 		srv.Close()
 		res.Bytes = link.Down.Bytes()
 	})

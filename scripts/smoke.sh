@@ -2,8 +2,10 @@
 # smoke.sh — start sumi on a temp dir and check the workbench comes up:
 #   always:   handshake, page and ls over curl
 #   always:   the preview origin serves testdata/site and renders its README
+#   always:   the chart page names no script but the embedded /echarts.min.js, under a hashed CSP
 #   chromium or google-chrome on PATH: --headless --dump-dom shows the rendered tree,
-#             and the ES-module demo page running in the preview (else SKIP)
+#             the ES-module demo page running in the preview, and the chart page
+#             drawn with nothing fetched from outside 127.0.0.1 (else SKIP)
 #   firefox and SMOKE_SHOT=file.png:   a headless screenshot, for a human to look at
 #   node on PATH: the unit checks of sumi.js's pure helpers
 set -euo pipefail
@@ -12,7 +14,7 @@ export GOTOOLCHAIN=local
 tmp=$(mktemp -d)
 pid=
 trap '[[ -n $pid ]] && kill $pid 2>/dev/null; rm -rf "$tmp"' EXIT
-go build -o "$tmp/sumi" ./cmd/sumi
+GOEXPERIMENT=${GOEXPERIMENT-synctest} go build -o "$tmp/sumi" ./cmd/sumi # as release builds: the chart runs sim
 mkdir -p "$tmp/tree/docs"
 printf '# smoke\n' > "$tmp/tree/smoke-readme.md"
 printf 'package main\n' > "$tmp/tree/docs/main.go"
@@ -37,6 +39,15 @@ preview=$(curl -fsS -b "$tmp/jar" "$base/api/info" | sed -n 's/^preview //p')
 curl -fsS "$preview/site/lib/greet.js" | grep -q 'export const greet'
 curl -fsS "$preview/site/README.md?render" | grep -q '<input checked="" disabled="" type="checkbox"> modules'
 echo "ok   preview origin serves the demo and renders Markdown ($preview)"
+chart="$base/chart/sim?mbit=1.6&latency=150ms&mib=2"
+curl -fsS -b "$tmp/jar" -D "$tmp/chart.h" -o "$tmp/chart.html" "$chart"
+refs=$(grep -oE '(src|href)="[^"]*"' "$tmp/chart.html" | sort -u | tr '\n' ' ')
+[[ $refs == 'src="/echarts.min.js" ' ]] || { echo "smoke: the chart page references $refs" >&2; exit 1; }
+grep -qi "^content-security-policy: default-src 'none'; script-src 'self' 'sha256-" "$tmp/chart.h" ||
+  { echo "smoke: the chart page lacks its hashed CSP" >&2; exit 1; }
+js=$(curl -fsS -b "$tmp/jar" "$base/echarts.min.js" | wc -c)
+(( js > 1000000 )) || { echo "smoke: /echarts.min.js is $js bytes" >&2; exit 1; }
+echo "ok   chart page uses only the embedded echarts.min.js ($js bytes) under a hashed CSP"
 
 browser=$(command -v chromium || command -v chromium-browser || command -v google-chrome || command -v google-chrome-stable || true)
 if [[ -n $browser ]]; then
@@ -51,6 +62,14 @@ if [[ -n $browser ]]; then
   grep -q 'data-modules="ok"' <<<"$dom" && grep -q 'three modules ran' <<<"$dom" ||
     { echo "smoke: the ES-module demo did not run in the preview" >&2; exit 1; }
   echo "ok   ES-module demo runs in the preview ($(basename "$browser"))"
+  # The chart page is guarded: hand chromium the session cookie on the command line's URL via the handshake.
+  dom=$(timeout 60 "$browser" --headless --disable-gpu ${SMOKE_CHROME_FLAGS:-} --user-data-dir="$tmp/chrome" \
+    --virtual-time-budget=5000 --dump-dom "$url" 2>/dev/null >/dev/null; timeout 60 "$browser" --headless --disable-gpu \
+    ${SMOKE_CHROME_FLAGS:-} --user-data-dir="$tmp/chrome" --virtual-time-budget=5000 --dump-dom "$chart" 2>/dev/null)
+  grep -q '<svg' <<<"$dom" || { echo "smoke: the chart did not draw" >&2; exit 1; }
+  grep -oE '(src|href)="https?://[^"]*"' <<<"$dom" | grep -v '//127\.0\.0\.1:' &&
+    { echo "smoke: the chart DOM points outside 127.0.0.1" >&2; exit 1; }
+  echo "ok   chart draws, nothing outside 127.0.0.1 ($(basename "$browser"))"
 else
   echo "SKIP headless DOM (no chromium or google-chrome on PATH)"
 fi

@@ -14,10 +14,12 @@ import (
 	"time"
 
 	"sumi/internal/api"
+	"sumi/internal/charts"
 	"sumi/internal/ctl"
 	"sumi/internal/guard"
 	"sumi/internal/hub"
 	"sumi/internal/launch"
+	"sumi/internal/netpane"
 	"sumi/internal/preview"
 	"sumi/internal/root"
 	"sumi/internal/search"
@@ -69,6 +71,8 @@ func Handler(r *root.Root, s *session.Session, o Options) http.Handler {
 		fmt.Fprintf(w, "preview %s\nro %v\n", o.Preview, o.RO)
 	})
 	m.Handle("GET /api/search", search.Handler(r))
+	m.Handle("GET "+charts.Script, charts.Asset())
+	m.Handle("GET /chart/sim", netpane.SimChart())
 	if o.Events != nil {
 		m.Handle("/events", o.Events)
 	}

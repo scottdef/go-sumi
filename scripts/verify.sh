@@ -31,10 +31,11 @@ step sizegate; go run ./tools/sizegate budget.txt dist/
 
 step "linked dependencies"
 deps=$(go version -m dist/sumi-linux-amd64 | awk '$1=="dep"{print $2}')
-for d in $deps; do
-  [[ $d == github.com/go-echarts/go-echarts/v2 ]] || { echo "unexpected dependency: $d"; exit 1; }
-done
-echo "${deps:-none (standard library only)}"
+[[ $deps == github.com/go-echarts/go-echarts/v2 ]] || { echo "want exactly go-echarts (PLAN §8), linked: ${deps:-none}"; exit 1; }
+echo "$deps"
+
+step smoke
+scripts/smoke.sh
 
 step "ctl from the shell"
 if [[ $(uname) != MINGW* ]]; then scripts/ctltest.sh; else echo "SKIP (Unix only)"; fi

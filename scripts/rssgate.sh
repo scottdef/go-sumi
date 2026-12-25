@@ -3,7 +3,7 @@
 #   1. start sumi on a temp tree holding a 100 MiB sparse file
 #   2. VmRSS after 1 s idle                                   ≤ IDLE_KIB (12 MiB)
 #   3. 200 mixed requests (ls, GET, PUT, ETag conflicts), then 8 parallel GETs of the 100 MiB file,
-#      then a search across 100 MiB of text (T3.2)
+#      then a search across 100 MiB of text (T3.2), then a charted sim estimate (T3.4)
 #   4. VmHWM                                                  ≤ PEAK_KIB (24 MiB)
 #   5. CPU over 10 s idle                                     ≤ 1 tick
 # Builds its own binary with the release flags, so a stale dist/ is never gated.
@@ -75,6 +75,9 @@ found=$(c "$base/api/search?q=needle%20%5B0-9%5D%2B" | tee "$tmp/search" | grep 
 ms=$(( ($(date +%s%N) - t0) / 1000000 ))
 [[ $found == 25 ]] || { echo "rssgate: search found $found of 25 needles:"; tail -3 "$tmp/search"; exit 1; }
 echo "ok   search of 100 MiB of text    25/25 needles in ${ms} ms ($(tail -1 "$tmp/search"))"
+code=$(c -o /dev/null -w '%{http_code}' "$base/chart/sim?mbit=20&latency=40ms&window=256&clients=16&mib=20")
+[[ $code == 200 ]] || { echo "rssgate: chart page gave $code"; exit 1; }
+echo "ok   chart of a sim estimate     (16 clients × 20 MiB over 4G, in the server)"
 gate "peak VmHWM" "$(kib VmHWM)" $PEAK_KIB KiB
 gate "VmRSS after load" "$(kib VmRSS)" $PEAK_KIB KiB
 
