@@ -53,6 +53,7 @@ Run sumi on a copy of `testdata/site/` for these.
 - [ ] **Network** (below the panes) opens the Network pane. Pick 3G, Estimate: the report matches `sumi sim -mbit 1.6 -latency 150ms` in a terminal, and the throughput chart draws.
 - [ ] Start a tunnel (4G, to the preview address); `curl -H 'Host: <preview>' http://127.0.0.1:<port>/somefile` moves the live meters and the chart; Stop ends it. `sumi ctl Tunnel` opens the pane.
 - [ ] Preview `testdata/site/index.html`, then **Estimate page load** in the Network pane: four rows, LAN fastest and 3G slowest, labeled transfer time only.
+- [ ] **Estimate vs. measure** (Network pane, with a page in the preview) fills a table of estimate, measured and difference for the four profiles in about 10 s; differences within about 10%.
 - [ ] With the browser's network tools open, the Network pane and `/chart/sim` fetch nothing from outside 127.0.0.1.
 - [ ] In the preview's own console (pick the iframe's context), `parent.document` throws SecurityError, and `fetch(<UI origin>/api/ls)` fails.
 

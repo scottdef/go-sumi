@@ -43,16 +43,22 @@ type LoadRow struct {
 	Err       string
 }
 
-// Load is the latest preview page and its estimate over every profile.
+// Load is the latest preview page and its estimate over every profile, or
+// its estimate beside a measurement.
 type Load struct {
-	Page   string // the document's loaded-set name
-	Assets int
-	Rows   []LoadRow
+	Page    string // the document's loaded-set name
+	Assets  int
+	Rows    []LoadRow
+	Compare []CompareRow
 }
 
-// estimateLoad replays sid's page (the latest session's when sid is "")
-// over each profile; run false only describes the page.
-func estimateLoad(src Source, host string, run bool) *Load {
+// MeasureRuns is how many times the pane measures each profile; the fastest counts.
+const MeasureRuns = 3
+
+// estimateLoad replays the latest preview page over each profile: on the
+// fake clock (run), and also through a real tunnel (measure); with neither
+// it only describes the page.
+func estimateLoad(src Source, host string, run, measure bool) *Load {
 	if src == nil {
 		return nil
 	}
@@ -65,12 +71,18 @@ func estimateLoad(src Source, host string, run bool) *Load {
 		return nil
 	}
 	l := &Load{Page: names[0], Assets: len(names) - 1}
-	if !run {
-		return l
-	}
 	assets := make([]string, len(names)-1)
 	for i, n := range names[1:] {
 		assets[i] = URLPath(n)
+	}
+	if measure {
+		for _, p := range Profiles {
+			l.Compare = append(l.Compare, Compare(src, host, p, URLPath(names[0]), assets, MeasureRuns))
+		}
+		return l
+	}
+	if !run {
+		return l
 	}
 	for _, p := range Profiles {
 		s, err := Spec([]string{"-mbit=" + p.Mbit, "-latency=" + p.Latency})

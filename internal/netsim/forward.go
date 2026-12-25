@@ -14,6 +14,11 @@ const DialTimeout = 10 * time.Second
 // nowhere else (PLAN §6). It returns when ln is closed, after closing the
 // connections it still holds. Wall clock only: it dials real sockets.
 func (l *Link) Forward(ln net.Listener, to string) error {
+	l.wall = newClock() // Forward owns l: no traffic runs through it yet
+	// The clock must outlive every splice: their last deliveries and acks
+	// wait on it. (Wall-clock code: a WaitGroup is fine here.)
+	var splices sync.WaitGroup
+	defer func() { splices.Wait(); l.wall.close() }()
 	var mu sync.Mutex // guards open; never held across I/O
 	open := map[net.Conn]bool{}
 	track := func(c net.Conn, on bool) {
@@ -36,7 +41,9 @@ func (l *Link) Forward(ln net.Listener, to string) error {
 			return err
 		}
 		track(c, true)
+		splices.Add(1)
 		go func() {
+			defer splices.Done()
 			defer track(c, false)
 			u, err := net.DialTimeout("tcp", to, DialTimeout)
 			if err != nil {

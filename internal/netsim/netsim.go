@@ -29,6 +29,16 @@ type Link struct {
 
 	Up, Down Meter // totals: dialer→listener and listener→dialer
 	up, down wire
+	wall     *clock // set by Forward, before any traffic: real sockets, so the wall clock
+}
+
+// until waits until t, on whichever clock l runs.
+func (l *Link) until(t time.Time) {
+	if l.wall == nil {
+		time.Sleep(time.Until(t))
+		return
+	}
+	l.wall.until(t)
 }
 
 // Meter counts bytes delivered in one direction. Safe to read while live.
@@ -54,20 +64,20 @@ type wire struct {
 }
 
 // occupy reserves the wire for n bytes and returns once they are clocked out.
-func (w *wire) occupy(n int, bps int64) {
+func (w *wire) occupy(l *Link, n int, bps int64) {
 	if bps <= 0 {
 		return
 	}
 	d := time.Duration(int64(n) * 8 * int64(time.Second) / bps)
 	w.mu.Lock()
 	start := time.Now()
-	if w.next.After(start) {
+	if w.next.After(start) || l.wall != nil && start.Sub(w.next) < Lag {
 		start = w.next
 	}
 	w.next = start.Add(d)
 	done := w.next
 	w.mu.Unlock()
-	time.Sleep(time.Until(done))
+	l.until(done)
 }
 
 type frame struct {
@@ -100,7 +110,7 @@ func (l *Link) shape(src, dst net.Conn, w *wire, m *Meter) {
 
 	go func() { // the acknowledgement frees a window slot one latency after delivery
 		for t := range acks {
-			time.Sleep(time.Until(t))
+			l.until(t)
 			<-slots
 		}
 		close(acked)
@@ -108,7 +118,7 @@ func (l *Link) shape(src, dst net.Conn, w *wire, m *Meter) {
 	go func() { // propagation: each frame arrives one latency after it left
 		broken := false
 		for f := range frames {
-			time.Sleep(time.Until(f.at))
+			l.until(f.at)
 			if !broken {
 				if _, err := dst.Write(*f.b); err != nil {
 					broken = true // far end is gone; keep draining so the sender never wedges
@@ -129,8 +139,8 @@ func (l *Link) shape(src, dst net.Conn, w *wire, m *Meter) {
 		n, err := src.Read(*b)
 		if n > 0 {
 			*b = (*b)[:n]
-			slots <- struct{}{}       // wait for window space
-			w.occupy(n, l.BitsPerSec) // clock the bytes onto the bottleneck
+			slots <- struct{}{}          // wait for window space
+			w.occupy(l, n, l.BitsPerSec) // clock the bytes onto the bottleneck
 			frames <- frame{b, time.Now().Add(l.Latency)}
 		} else {
 			bufs.Put(b)

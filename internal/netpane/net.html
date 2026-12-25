@@ -27,7 +27,12 @@
 <section id="load">
   <h2>Page load <small>the preview frame's last page, replayed through the preview handler, 6 connections per host</small></h2>
   {{with .Load}}<form method="get" action="/net"><input type="hidden" name="load" value="1">
-    <code>{{.Page}}</code> and the {{.Assets}} file(s) it loaded <button>Estimate page load</button></form>
+    <code>{{.Page}}</code> and the {{.Assets}} file(s) it loaded <button>Estimate page load</button>
+    <button name="measure" value="1" title="Also load it through a real loopback tunnel per profile, fastest of 3">Estimate vs. measure</button></form>
+    {{if .Compare}}<table id="compare"><tr><th>profile</th><th>estimate</th><th>measured</th><th>difference</th></tr>
+      {{range .Compare}}<tr><td>{{.Profile}}</td>{{if .Err}}<td colspan="3">{{.Err}}</td>{{else}}<td>{{.Estimate}}</td><td>{{.Measured}}</td><td>{{.DiffText}}{{if .Failed}} · {{.Failed}} not 2xx{{end}}</td>{{end}}</tr>{{end}}</table>
+    <p class="none">Measured: the same requests on the wall clock through a real tunnel shaped by the same link, fastest of 3. The
+      difference calibrates the model; at LAN rates it is mostly the host's own CPU, which the estimate leaves out.</p>{{end}}
     {{if .Rows}}<table id="loads"><tr><th>profile</th><th>document</th><th>page</th><th></th></tr>
       {{range .Rows}}<tr><td>{{.Profile}}</td><td>{{.Doc}}</td><td>{{.Page}}</td><td>{{if .Err}}{{.Err}}{{else if .Failed}}{{.Failed}} request(s) not 2xx{{end}}</td></tr>{{end}}</table>
     <p class="none">Transfer time only: TCP handshakes, requests and responses over the link. No DNS, TLS, parsing, layout or
