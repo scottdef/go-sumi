@@ -4,6 +4,7 @@
 #   always:   the preview origin serves testdata/site and renders its README
 #   always:   the chart page names no script but the embedded /echarts.min.js, under a hashed CSP
 #   always:   the Network pane's estimate matches `sumi sim` with the same flags (T3.5)
+#   always:   a noisy, chained `sumi sim -seed 7` gives the same estimate twice (T4.4)
 #   chromium or google-chrome on PATH: --headless --dump-dom shows the rendered tree,
 #             the ES-module demo page running in the preview, and the chart page
 #             drawn with nothing fetched from outside 127.0.0.1 (else SKIP)
@@ -55,6 +56,12 @@ curl -fsS -b "$tmp/jar" "$base/net?run=1&mbit=20&latency=40ms&window=256&clients
   sed -n '/<pre id="report">/,/<\/pre>/p' | sed 's/^ *<pre id="report">//; s/<\/pre>.*//' | grep -v '^cost' | grep . > "$tmp/sim.pane"
 diff "$tmp/sim.cli" "$tmp/sim.pane" >&2 || { echo "smoke: the Network pane's estimate differs from sumi sim" >&2; exit 1; }
 echo "ok   Network pane estimate matches sumi sim ($(sed -n 's/^estimate  //p' "$tmp/sim.cli"))"
+noisy=(-mbit 50 -latency 3ms -jitter 4ms -loss 2 -hop mbit=20,latency=30ms,window=512,jitter=10ms,loss=1 -clients 8 -mib 1)
+"$tmp/sumi" sim "${noisy[@]}" -seed 7 | grep -v '^cost' > "$tmp/seed7.a"
+"$tmp/sumi" sim "${noisy[@]}" -seed 7 | grep -v '^cost' > "$tmp/seed7.b"
+diff "$tmp/seed7.a" "$tmp/seed7.b" >&2 || { echo "smoke: sumi sim -seed 7 gave two different estimates" >&2; exit 1; }
+grep -q '^via ' "$tmp/seed7.a" && grep -q '^seed      7 ' "$tmp/seed7.a" || { echo "smoke: the seeded estimate lacks its via and seed lines" >&2; exit 1; }
+echo "ok   sumi sim -seed 7 is byte-identical twice, through a noisy hop ($(sed -n 's/^estimate  //p' "$tmp/seed7.a"))"
 
 browser=$(command -v chromium || command -v chromium-browser || command -v google-chrome || command -v google-chrome-stable || true)
 if [[ -n $browser ]]; then

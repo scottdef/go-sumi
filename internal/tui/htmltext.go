@@ -82,6 +82,7 @@ type layout struct {
 	open   []frame
 	styles []Style
 	blocks []prefix
+	used   int // blocks[:used] have all shown their first line
 	skip   int
 	pre    int
 	fresh  bool // just inside <pre>, where a first newline is dropped
@@ -117,6 +118,12 @@ func (l *layout) startLine() {
 	l.cur, l.curW, l.started = nil, 0, true
 	limit := l.width / 2
 	for i := range l.blocks {
+		if l.curW >= limit { // the prefix is full: the rest only count as shown
+			for j := max(i, l.used); j < len(l.blocks); j++ {
+				l.blocks[j].used = true
+			}
+			break
+		}
 		b := &l.blocks[i]
 		spans := b.rest
 		if !b.used {
@@ -128,6 +135,7 @@ func (l *layout) startLine() {
 			l.add(t, sp.S)
 		}
 	}
+	l.used = len(l.blocks)
 	l.prefW = l.curW
 }
 
@@ -147,6 +155,9 @@ func (l *layout) blankLine() Line {
 	var ln Line
 	w := 0
 	for _, b := range l.blocks {
+		if w >= l.width/2 {
+			break
+		}
 		for _, sp := range b.rest {
 			t := clip(sp.Text, l.width/2-w)
 			w += textWidth(t)
@@ -641,6 +652,7 @@ func (l *layout) pop(f frame) {
 	}
 	if f.block {
 		l.blocks = l.blocks[:len(l.blocks)-1]
+		l.used = min(l.used, len(l.blocks))
 	}
 	if f.table {
 		t := l.tab

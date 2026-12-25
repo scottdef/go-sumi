@@ -70,6 +70,10 @@ func PageLoad(p Page) (PageResult, error) {
 			go srv.Serve(ln)
 			errs = append(errs, fetch(p, &res, ln.Dial, time.Sleep))
 			srv.Close()
+			// The last frame's delivery and its count happen at the same
+			// virtual instant as the client's last read; let the link's
+			// goroutines finish that instant before reading the meter.
+			bubble.Wait()
 			res.Bytes = link.Down.Bytes()
 		}))
 	})
