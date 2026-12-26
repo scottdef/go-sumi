@@ -49,6 +49,17 @@ func Asset() http.Handler {
 	})
 }
 
+// Source is echarts.min.js itself, for a page that must stand alone (the
+// budget dashboard, T6.3) and so carries the script inline.
+func Source() string { return script }
+
+// Notice is ECharts' NOTICE file, which any page carrying Source must
+// reproduce (Apache-2.0 §4).
+func Notice() string {
+	b, _ := notices.ReadFile("assets/NOTICE")
+	return string(b)
+}
+
 // Series is one line: Y over X.
 type Series struct {
 	Name string

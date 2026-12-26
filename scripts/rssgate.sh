@@ -10,6 +10,7 @@
 #      saved through its mapping, then VmHWM and idle CPU, the same gates
 #   7. sumi-glass headless on PLAN.md at 1920×1080 (T5.8): idle VmRSS ≤ 18 MiB,
 #      paged through, VmHWM ≤ 24 MiB, idle CPU
+# RSS_CSV=file also appends each gate as a CSV row (ci.yml: to sizes.csv).
 # Builds its own binary with the release flags, so a stale dist/ is never gated.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -47,8 +48,16 @@ kib() { awk -v k="$1:" '$1 == k { print $2 }' "/proc/$pid/status"; }
 ticks() { awk '{ print $14 + $15 }' "/proc/$pid/stat"; } # utime + stime
 fails=0
 gate() { # name value limit unit
+  local verdict=ok
   if (( $2 <= $3 )); then printf 'ok   %-28s %6s %s (gate %s)\n' "$1" "$2" "$4" "$3"
-  else printf 'FAIL %-28s %6s %s (gate %s)\n' "$1" "$2" "$4" "$3"; fails=1; fi
+  else printf 'FAIL %-28s %6s %s (gate %s)\n' "$1" "$2" "$4" "$3"; fails=1; verdict=OVER; fi
+  # RSS_CSV=file appends sizegate-style rows for the budget history (T6.3):
+  # rss/<name>,bytes,limit bytes,verdict; cpu/<name>,ticks,limit,verdict.
+  if [[ -n ${RSS_CSV:-} ]]; then
+    local id=${1// /-} k=1 kind=cpu
+    [[ $4 == KiB ]] && k=1024 kind=rss
+    printf '%s/%s,%s,%s,%s\n' "$kind" "$id" $(( $2 * k )) $(( $3 * k )) "$verdict" >> "$RSS_CSV"
+  fi
 }
 
 curl -sS -c "$tmp/jar" -o /dev/null "$url"

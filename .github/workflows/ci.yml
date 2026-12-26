@@ -23,7 +23,7 @@ jobs:
       - run: scripts/build.sh
       - id: gate
         run: go run ./tools/sizegate budget.txt dist/ | tee sizes.csv
-      - run: scripts/rssgate.sh            # idle RSS ≤ 12 MiB, peak ≤ 24 MiB, idle CPU ≤ 1 tick
+      - run: RSS_CSV=sizes.csv scripts/rssgate.sh   # idle RSS ≤ 12 MiB, peak ≤ 24 MiB, idle CPU ≤ 1 tick; rows join sizes.csv
       - if: inputs.profile
         run: scripts/profile.sh            # heap + CPU profiles per package
       - if: inputs.profile

@@ -23,6 +23,12 @@ func TestVendored(t *testing.T) {
 	}
 }
 
+func TestSource(t *testing.T) {
+	if Source() != script || !strings.Contains(Notice(), "Apache ECharts") {
+		t.Errorf("Source or Notice: %q", Notice())
+	}
+}
+
 func TestAsset(t *testing.T) {
 	w := httptest.NewRecorder()
 	Asset().ServeHTTP(w, httptest.NewRequest("GET", Script, nil))
