@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 through P4 are done (P3 with one flagged deviation: T3.7 gates LAN at 15%; the browser checklist, now including P2 and P3, still needs two human runs; P4's terminal checks on macOS, the BSDs, Windows and Plan 9 need a human or the CI matrix). Next up: **P5** (required, D1), then P6.
+**Status:** P0 through P5 are done, plus P6's local parts (T6.1–T6.5, 26 Dec 2026). P3 has one flagged deviation: T3.7 gates LAN at 15%. Human checks still open: the browser checklist (two runs); P4's terminals on macOS, the BSDs, Windows and Plan 9; glass on a real console, Plan 9 and Windows. Next up: **T6.6**, the first live run, which needs the human: push, `gh`, `terraform`, the release key, and a license.
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -306,5 +306,7 @@ PLAN §7 lists P6 as signed checksums, an SBOM from `go version -m`, docs, a bud
     - The new test caught `ctl -list` missing from the first draft.
     - **A gap, not fixed:** PLAN §5.3 lists Ctrl-P quick-open in the browser editor, but the UI has none. The manual describes only what exists.
     - The README says "no license is granted" until the human chooses one (RELEASING.md, setup step 4).
-- [ ] **T6.5** Release notes for v1.0.0; release.yml publishes them instead of generated notes
+- [x] **T6.5** Release notes for v1.0.0; release.yml publishes them instead of generated notes
+  - **Accept:** `docs/releases/v1.0.0.md` covers what is in 1.0, the binaries, measured budgets, known limits and what was only cross-compiled; release.yml refuses a tag without `docs/releases/<tag>.md` before building anything, and passes it as `--notes-file` with `--verify-tag`
+  - **Notes:** I rehearsed release.yml's steps locally for `v1.0.0` with a throwaway key: an unsigned build, then sizegate, then the signed rebuild. They gave 36 files, identical SHA256SUMS, and a signature that `-C` checks. The run took 12 s with a warm build cache. The binaries report `sumi v1.0.0`, and the SBOMs say `v1.0.0`.
 - [ ] **T6.6** First live run of the workflows and the Terraform, which closes the known gap above (the human: push, `gh`, `terraform`, the release key and its secret)
