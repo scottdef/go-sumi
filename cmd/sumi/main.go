@@ -71,17 +71,23 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// parseSub parses a subcommand's flags: -h prints its usage and exits 0,
-// a bad flag exits 2.
+// parseSub parses a subcommand's flags: -h prints its usage on stdout and
+// exits 0; a bad flag prints the error and the usage on stderr and exits 2.
+// The flag package's own Usage would print to stderr for -h as well, so it
+// is silenced and this prints the usage once, where it belongs.
 func parseSub(fs *flag.FlagSet, args []string, stdout, stderr io.Writer) (code int, ok bool) {
 	fs.SetOutput(stderr)
+	fs.Usage = func() {}
 	err := fs.Parse(args)
 	switch {
 	case errors.Is(err, flag.ErrHelp):
 		fs.SetOutput(stdout)
+		fmt.Fprintf(stdout, "usage of sumi %s:\n", fs.Name())
 		fs.PrintDefaults()
 		return 0, false
 	case err != nil:
+		fmt.Fprintf(stderr, "usage of sumi %s:\n", fs.Name())
+		fs.PrintDefaults()
 		return 2, false
 	}
 	return 0, true

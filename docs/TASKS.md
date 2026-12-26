@@ -299,6 +299,12 @@ PLAN §7 lists P6 as signed checksums, an SBOM from `go version -m`, docs, a bud
 - [x] **T6.3** Budget dashboard: rssgate rows join sizes.csv in history; `tools/dashboard` renders history.csv with go-echarts into one self-contained page (the script inline, under a hash CSP); record-budget.sh commits it beside history.csv
   - **Accept:** `RSS_CSV=file scripts/rssgate.sh` appends `rss/…` (bytes) and `cpu/…` (ticks) rows; the page fetches nothing, and its CSP admits exactly its three inline scripts by hash; each gate is drawn once, and the y axis reaches it; a missing measure is a gap; a re-run of a commit replaces its rows; malformed rows are skipped and counted; two renders are byte-identical, so the branch only changes when the data does
   - **Notes:** Checked on real numbers: sumi and sumi-glass linux/amd64 built at all 42 commits (sumi 5.86 MiB at P0 → 10.89 MiB now, +86%; sumi-glass 13.13 MiB, +0.9% since T5.8), plus one rssgate run at HEAD (11 rows). Headless Firefox drew both charts under the CSP, which shows the hashes are right (screenshot sent). The page is 1.04 MB, nearly all echarts.min.js. FuzzParse added. record-budget.sh hasn't run: its last step pushes the branch, which is T6.6.
-- [ ] **T6.4** Docs: README, a command manual, the release and verification guide
+- [x] **T6.4** Docs: README, a command manual, the release and verification guide
+  - **Accept:** `README.md` (what sumi is, the three faces, install, checking a download, budgets, security, building), `docs/MANUAL.md` (every command, flag and key) and `docs/RELEASING.md` (what a release holds, the workflow, the maintainer's one-time setup, how anyone checks one); `TestManualCoversFlags` fails when a subcommand or a flag that `-h` prints is missing from the manual
+  - **Notes:**
+    - Two bugs found while writing the manual, both fixed, with tests: every subcommand's `-h` printed its flags twice (once to stderr from the flag package, once to stdout), and the top-level usage still listed glass backends as `auto|x11|fb`. `TestSubcommandHelp` covers both streams.
+    - The new test caught `ctl -list` missing from the first draft.
+    - **A gap, not fixed:** PLAN §5.3 lists Ctrl-P quick-open in the browser editor, but the UI has none. The manual describes only what exists.
+    - The README says "no license is granted" until the human chooses one (RELEASING.md, setup step 4).
 - [ ] **T6.5** Release notes for v1.0.0; release.yml publishes them instead of generated notes
 - [ ] **T6.6** First live run of the workflows and the Terraform, which closes the known gap above (the human: push, `gh`, `terraform`, the release key and its secret)

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"flag"
+	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -87,12 +89,74 @@ func TestRunExitCodes(t *testing.T) {
 	}
 }
 
+// A subcommand's -h prints its flags once, on stdout; a bad flag prints the
+// error and the flags on stderr only.
+func TestSubcommandHelp(t *testing.T) {
+	for _, sub := range []string{"serve", "tui", "sim", "tunnel", "ctl"} {
+		var out, errw bytes.Buffer
+		if code := run([]string{sub, "-h"}, &out, &errw); code != 0 || errw.Len() != 0 ||
+			!strings.HasPrefix(out.String(), "usage of sumi "+sub+":\n") ||
+			duplicated(out.String()) {
+			t.Errorf("sumi %s -h: %d, stdout %q, stderr %q", sub, code, out.String(), errw.String())
+		}
+		out.Reset()
+		errw.Reset()
+		if code := run([]string{sub, "-nope"}, &out, &errw); code != 2 || out.Len() != 0 ||
+			!strings.Contains(errw.String(), "flag provided but not defined: -nope") || duplicated(errw.String()) {
+			t.Errorf("sumi %s -nope: %d, stdout %q, stderr %q", sub, code, out.String(), errw.String())
+		}
+	}
+}
+
+// duplicated reports a flag line that appears twice.
+func duplicated(s string) bool {
+	seen := map[string]bool{}
+	for _, l := range strings.Split(s, "\n") {
+		if strings.HasPrefix(l, "  -") {
+			if seen[l] {
+				return true
+			}
+			seen[l] = true
+		}
+	}
+	return false
+}
+
 func TestUsageListsEverySubcommand(t *testing.T) {
 	var b bytes.Buffer
 	usage(&b)
 	for _, s := range subcommands {
 		if !strings.Contains(b.String(), "sumi "+s.name) {
 			t.Errorf("usage lacks %q", s.name)
+		}
+	}
+}
+
+// docs/MANUAL.md documents every subcommand and every flag -h prints, so the
+// manual can't fall behind the code unnoticed (T6.4).
+func TestManualCoversFlags(t *testing.T) {
+	b, err := os.ReadFile("../../docs/MANUAL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	manual := string(b)
+	flagRE := regexp.MustCompile(`(?m)^  (-[a-z-]+)`)
+	check := func(where string, args ...string) {
+		var out bytes.Buffer
+		run(args, &out, &out)
+		for _, m := range flagRE.FindAllStringSubmatch(out.String(), -1) {
+			if !strings.Contains(manual, "`"+m[1]+"`") && !strings.Contains(manual, "`"+m[1]+" ") {
+				t.Errorf("MANUAL.md lacks %s's %s", where, m[1])
+			}
+		}
+	}
+	check("sumi", "-h")
+	for _, s := range subcommands {
+		if s.name != "" && !strings.Contains(manual, "`sumi "+s.name) {
+			t.Errorf("MANUAL.md lacks sumi %s", s.name)
+		}
+		if s.name != "" && s.name != "version" && (s.name != "glass" || glassBuilt) {
+			check("sumi "+s.name, s.name, "-h")
 		}
 	}
 }
