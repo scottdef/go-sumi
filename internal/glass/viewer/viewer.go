@@ -103,6 +103,9 @@ func (v *Viewer) layout() {
 		}
 		d.tree, d.sheets, d.deps = nd.tree, nd.sheets, nd.deps
 	}
+	// Let the old page go first: holding both through a relayout is the
+	// peak of a resize.
+	v.page, v.painter = nil, nil
 	env := css.Env{Media: css.Media{Width: float64(v.w), Height: float64(v.viewH())}}
 	st := css.Compute(d.tree, d.sheets, env)
 	v.page = layout.Layout(d.tree, st, layout.Config{Width: float64(v.w), Height: float64(v.viewH()),

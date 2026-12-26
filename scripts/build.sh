@@ -17,14 +17,16 @@ for t in $targets; do
     -o "dist/sumi-$os-$arch$ext" ./cmd/sumi
 done
 # sumi-glass (PLAN §5.11, T5.8): sumi plus glass, the renderer that needs
-# no browser. X11 works on every Unix; the framebuffer only on Linux.
-# GLASS=0 skips it.
-glass_targets=${GLASS_TARGETS:-"linux/amd64 linux/arm64 linux/riscv64 freebsd/amd64 openbsd/amd64"}
+# no browser. Wayland and X11 on Linux and the BSDs, the framebuffer on
+# Linux, rio on Plan 9 and GDI on Windows (T5.9). GLASS=0 skips it.
+glass_targets=${GLASS_TARGETS:-"linux/amd64 linux/arm64 linux/riscv64 freebsd/amd64 openbsd/amd64
+  windows/amd64 plan9/amd64"}
 [[ ${GLASS:-1} == 0 ]] && glass_targets=
 for t in $glass_targets; do
-  os=${t%/*} arch=${t#*/}
+  os=${t%/*} arch=${t#*/} ext=
+  [[ $os == windows ]] && ext=.exe
   CGO_ENABLED=0 GOOS=$os GOARCH=$arch GOEXPERIMENT=$exp go build -trimpath -buildvcs=false -tags "glass $tags" \
     -ldflags "-s -w -buildid= -X main.version=$ver" \
-    -o "dist/sumi-glass-$os-$arch" ./cmd/sumi
+    -o "dist/sumi-glass-$os-$arch$ext" ./cmd/sumi
 done
 (cd dist && sha256sum sumi-* > SHA256SUMS)

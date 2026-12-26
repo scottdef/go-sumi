@@ -8,3 +8,5 @@ sumi-plan9-amd64        16777216
 sumi-glass-linux-amd64  20971520
 sumi-glass-linux-arm64  20971520
 sumi-glass-freebsd-amd64 20971520
+sumi-glass-windows-amd64.exe 20971520
+sumi-glass-plan9-amd64  20971520

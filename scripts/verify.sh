@@ -20,7 +20,7 @@ no_unsafe="cmd tools internal/root internal/guard internal/session internal/serv
   internal/static internal/preview internal/api internal/ui internal/workbench
   internal/ctl internal/launch internal/mimetab internal/search
   internal/md internal/hl internal/tui"
-for d in internal/glass/html internal/glass/css internal/glass/x11 internal/glass/viewer; do [[ -d $d ]] && no_unsafe+=" $d"; done
+for d in internal/glass/html internal/glass/css internal/glass/x11 internal/glass/wayland internal/glass/viewer; do [[ -d $d ]] && no_unsafe+=" $d"; done
 # shellcheck disable=SC2086
 if grep -rEn --include='*.go' '"unsafe"' $no_unsafe; then echo "unsafe in a security-critical package (CLAUDE.md rule 2)"; exit 1; fi
 bad=$(grep -rl --include='*.go' '"testing/synctest"' cmd internal tools | grep -vE '^internal/bubble/|_test\.go$' || true)

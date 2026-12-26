@@ -21,7 +21,7 @@ func TestGlassCommand(t *testing.T) {
 		{[]string{"glass", "-licenses"}, 0, "Redistribution and use in source and binary forms"},
 		{[]string{"glass", "-size", "10x10", dir}, 2, "-size wants WxH"},
 		{[]string{"glass", "-size", "big", dir}, 2, "-size wants WxH"},
-		{[]string{"glass", "-backend", "gdi", dir}, 2, `unknown backend "gdi"`},
+		{[]string{"glass", "-backend", "nope", dir}, 2, `unknown backend "nope"`},
 		{[]string{"glass", dir, dir}, 2, "one file or directory at most"},
 		{[]string{"glass", "-backend", "headless", filepath.Join(dir, "missing.md")}, 1, "no such file"},
 		{[]string{"version"}, 0, "glass=true"},
@@ -54,6 +54,26 @@ func TestGlassHeadless(t *testing.T) {
 		r.Close()
 		if code != 0 {
 			t.Errorf("keys %q: exit %d, %s", keys, code, out.String())
+		}
+	}
+}
+
+func TestAutoBackend(t *testing.T) {
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	both := env(map[string]string{"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"})
+	for _, c := range []struct {
+		goos   string
+		getenv func(string) string
+		want   string
+	}{
+		{"windows", both, "gdi"},
+		{"plan9", both, "draw"},
+		{"linux", both, "wayland"},
+		{"freebsd", env(map[string]string{"DISPLAY": ":0"}), "x11"},
+		{"linux", env(nil), "fb"},
+	} {
+		if got := autoBackend(c.goos, c.getenv); got != c.want {
+			t.Errorf("%s: %s, want %s", c.goos, got, c.want)
 		}
 	}
 }

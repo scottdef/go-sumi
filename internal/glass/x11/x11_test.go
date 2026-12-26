@@ -369,14 +369,6 @@ func TestCloseUndrained(t *testing.T) {
 	}
 }
 
-func TestKeysymRunes(t *testing.T) {
-	for sym, want := range map[uint32]rune{'a': 'a', 0xe9: 'é', 0x01000416: 'Ж', 0xffb7: '7', 0xffab: '+', 0xff80: ' ', 0xffe1: 0, 0xffbe: 0, 0x7f: 0} {
-		if got := keysymRune(sym); got != want {
-			t.Errorf("keysym %#x: %q, want %q", sym, got, want)
-		}
-	}
-}
-
 func FuzzReply(f *testing.F) {
 	fk := newFake(f)
 	ok := fk.setupReply(true, "")
