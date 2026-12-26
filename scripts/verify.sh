@@ -40,9 +40,13 @@ step "fuzz (${FUZZTIME:-5s} per target)"; scripts/fuzz.sh "${FUZZTIME:-5s}" | gr
 step build;    scripts/build.sh
 step sizegate; go run ./tools/sizegate budget.txt dist/
 
-step "release files (SBOMs, SHA256SUMS)"
-NOBUILD=1 scripts/release.sh
+step "release files (SBOMs, SHA256SUMS, a signature by a throwaway key)"
+kd=$(mktemp -d)
+go run ./tools/sign -G -p "$kd/verify.pub" -s "$kd/verify.sec" -c "verify.sh throwaway"
+NOBUILD=1 SIGN_KEY_FILE="$kd/verify.sec" SIGN_PUB="$kd/verify.pub" scripts/release.sh
 (cd dist && sha256sum --quiet -c SHA256SUMS) && echo "SHA256SUMS checks"
+go run ./tools/sign -C -p "$kd/verify.pub" -x dist/SHA256SUMS.sig | tail -1
+rm -rf "$kd" dist/SHA256SUMS.sig # never leave a throwaway signature beside a build
 
 step "linked dependencies"
 deps=$(go version -m dist/sumi-linux-amd64 | awk '$1=="dep"{print $2}')
