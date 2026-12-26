@@ -1,0 +1,17 @@
+# sbom.txt — what tools/sbom cannot learn from a binary's build info
+# (PLAN §8, T6.1). One component per line, fields split on whitespace:
+#
+#   name  version  license  when  source
+#
+# A line naming the main module, "stdlib" or a module in the build info
+# only adds its license and source (version "-": the build info has it).
+# Any other line is a component embedded as data, listed when "when" is
+# "-" or a build tag the binary was built with. "-" as a license or
+# source means NOASSERTION: sumi has no public home or license yet; both
+# are the human's to choose before 1.0. Keep this in step with the assets'
+# READMEs: internal/charts/assets/README.md, internal/glass/font/gofont/README.
+sumi                                 -      NOASSERTION   -      -
+stdlib                               -      BSD-3-Clause  -      https://go.dev/dl/
+github.com/go-echarts/go-echarts/v2  -      MIT           -      https://github.com/go-echarts/go-echarts
+echarts.min.js                       5.4.3  Apache-2.0    -      https://github.com/apache/echarts
+go-fonts  golang.org/x/image@v0.49.0        BSD-3-Clause  glass  https://go.googlesource.com/image

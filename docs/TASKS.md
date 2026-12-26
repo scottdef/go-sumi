@@ -288,5 +288,13 @@ Tokenizer → tree builder → CSS cascade → layout → paint → fbdev and X1
 
 ## P6 — 1.0
 
-- [ ] Signed checksums, SBOM from `go version -m`, docs, a budget dashboard built from the budget-data branch with go-echarts, release notes.
-- [ ] First live run of the workflows and the Terraform, which closes the known gap above.
+PLAN §7 lists P6 as signed checksums, an SBOM from `go version -m`, docs, a budget dashboard built from the budget-data branch with go-echarts, and release notes. The human approved the local-only parts on 26 Dec 2026; T6.6 needs push, `gh`, `terraform` and the release key, which are theirs.
+
+- [x] **T6.1** SBOM: `tools/sbom` writes SPDX 2.3 JSON per binary from its build info, plus `sbom.txt` for licenses and the data embedded with go:embed; `scripts/release.sh` builds, writes the SBOMs and SHA256SUMS, reproducibly
+  - **Accept:** each binary gets `<name>.spdx.json` listing sumi, stdlib and go-echarts (with purls), and echarts.min.js; glass binaries also list the Go fonts; two runs on one commit give identical SHA256SUMS; `sha256sum -c` passes in verify.sh
+  - **Notes:** 17 binaries, 17 SBOMs (3.8–4.5 KB each), 34 lines in SHA256SUMS; a second `release.sh` gave the same SHA256SUMS. Binary sizes unchanged (sumi linux/amd64 11,415,700 B; sumi-glass 13,770,900 B). Not checked with an outside SPDX validator (none is installed, and fetching one is a dependency); the tests check the 2.3 fields, the identifiers and the relationships. sumi's own license and home page are NOASSERTION until the human picks them.
+- [ ] **T6.2** Signed checksums: `tools/sign`, Ed25519 in signify's format (standard library only), signs SHA256SUMS; verify.sh round-trips it with a throwaway key; release.yml signs with the release key from a secret
+- [ ] **T6.3** Budget dashboard: rssgate rows join sizes.csv in history; `tools/dashboard` renders history.csv with go-echarts into one self-contained page (the script inline, under a hash CSP); record-budget.sh commits it beside history.csv
+- [ ] **T6.4** Docs: README, a command manual, the release and verification guide
+- [ ] **T6.5** Release notes for v1.0.0; release.yml publishes them instead of generated notes
+- [ ] **T6.6** First live run of the workflows and the Terraform, which closes the known gap above (the human: push, `gh`, `terraform`, the release key and its secret)

@@ -40,6 +40,10 @@ step "fuzz (${FUZZTIME:-5s} per target)"; scripts/fuzz.sh "${FUZZTIME:-5s}" | gr
 step build;    scripts/build.sh
 step sizegate; go run ./tools/sizegate budget.txt dist/
 
+step "release files (SBOMs, SHA256SUMS)"
+NOBUILD=1 scripts/release.sh
+(cd dist && sha256sum --quiet -c SHA256SUMS) && echo "SHA256SUMS checks"
+
 step "linked dependencies"
 deps=$(go version -m dist/sumi-linux-amd64 | awk '$1=="dep"{print $2}')
 [[ $deps == github.com/go-echarts/go-echarts/v2 ]] || { echo "want exactly go-echarts (PLAN §8), linked: ${deps:-none}"; exit 1; }
