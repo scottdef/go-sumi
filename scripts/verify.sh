@@ -35,6 +35,8 @@ go vet -tags glass ./cmd/sumi && go test -count=1 -tags glass ./cmd/sumi -run Gl
 step "test (synctest, race)"
 if command -v gcc >/dev/null; then GOEXPERIMENT=synctest go test -count=1 -race ./...
 else GOEXPERIMENT=synctest go test -count=1 ./...; echo "(no gcc: -race skipped)"; fi
+step "estimate vs. measure, without -race (T3.7's timing gate)"
+GOEXPERIMENT=synctest go test -count=1 -run '^TestEstimateVsMeasure$' -v ./internal/netpane | grep -E 'estimate|FAIL|^ok'
 
 step "fuzz (${FUZZTIME:-5s} per target)"; scripts/fuzz.sh "${FUZZTIME:-5s}" | grep -E '^(fuzz|ok|FAIL)'
 step build;    scripts/build.sh

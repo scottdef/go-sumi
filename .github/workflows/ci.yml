@@ -19,6 +19,8 @@ jobs:
       - run: go vet ./... && go test ./...                    # plain build: bubble code stubbed out
       - run: go vet ./... && go test -race ./...              # bubbles: exact-time concurrency tests, netsim, sim
         env: { GOEXPERIMENT: synctest }
+      - run: go test -count=1 -run '^TestEstimateVsMeasure$' -v ./internal/netpane   # T3.7's timing gate, without -race's overhead
+        env: { GOEXPERIMENT: synctest }
       - run: scripts/fuzz.sh 30s           # each Fuzz target, 30 s
       - run: scripts/build.sh
       - id: gate
