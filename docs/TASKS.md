@@ -16,7 +16,7 @@ Work top to bottom. One task per commit. A task is done when its **Accept** item
 
 ## Known gaps carried over from planning
 
-- The GitHub workflows, `scripts/record-budget.sh` and `infra/github.tf` have never run against a live repo. The YAML parses and the scripts pass `bash -n`; `infra/github.tf` passes `terraform validate` and `fmt` (Terraform 1.17.3, integrations/github 6.13.0, locked in `infra/.terraform.lock.hcl`, 27 Dec 2026) but has not been applied.
+- ci.yml, `scripts/record-budget.sh` and `infra/github.tf` ran live on 27 Dec 2026 (T6.7); release.yml and budget-alert.yml haven't yet. The YAML parses and the scripts pass `bash -n`; `infra/github.tf` passes `terraform validate` and `fmt` (Terraform 1.17.3, integrations/github 6.13.0, locked in `infra/.terraform.lock.hcl`, 27 Dec 2026) but has not been applied.
 - macOS, Windows, BSD and Plan 9 binaries cross-compile but have never been run.
 - `budget.PrivateKiB` and `PeakKiB` are implemented only on Linux; `budget.CPU` on Unix and Windows.
 
@@ -313,3 +313,8 @@ PLAN §7 lists P6 as signed checksums, an SBOM from `go version -m`, docs, a bud
   - **Accept:** `LICENSE` holds the MIT text; sumi's line in `sbom.txt` says MIT, so every SBOM declares it; `TestRepoExtra` fails if the two disagree; README, RELEASING and the v1.0.0 notes say so
   - **Notes:** The copyright line reads "The sumi authors" (the commits' author is `sumi-seed`, and no personal name is recorded); change it if you want a person or an organization there. sumi's source in `sbom.txt` stays NOASSERTION until the repository exists (T6.7).
 - [ ] **T6.7** First live run of the workflows and the Terraform, which closes the known gap above (the human: install and log in to `gh` and `terraform`, name the GitHub owner, make the release key and set its secret)
+  - **Progress (27 Dec 2026):**
+    - Repository `scottdef/go-sumi` (public), made by the human on GitHub with one commit (LICENSE, README). Merged in with `--allow-unrelated-histories`, keeping the local files; no force push.
+    - CI: run 1 failed T3.7's LAN check under `-race` (+27.4%), and run 2 failed its Wi-Fi check under `-race` (+12.4%; +4.0% in run 1). Timings under the race detector are noise on a shared runner, so they are now logged there, and a run without `-race` gates all four profiles at the same limits. Run 3 (52155774072) passed in 16m33s. That run had LAN +9.7%, Wi-Fi +1.3%, 4G +0.2% and 3G +0.1%; sumi linux/amd64 was 11,419,796 B, and idle RSS was workbench 10.3 MiB, tui 8.4 MiB and glass 15.3 MiB, with 0 CPU ticks; `record-budget.sh` created the `budget-data` branch (history.csv, index.html).
+    - Terraform: the repository was imported, then the apply added the `budget` label and the protection on `main` (required check `build`, strict, admins exempt, no force pushes). A second plan shows no changes. The state is local (`infra/terraform.tfstate`, ignored by git).
+    - **Left:** the release key (the human), committing `keys/sumi.pub`, then the `v1.0.0` tag, which is the first run of release.yml.
