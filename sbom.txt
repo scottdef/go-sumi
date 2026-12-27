@@ -7,10 +7,10 @@
 # only adds its license and source (version "-": the build info has it).
 # Any other line is a component embedded as data, listed when "when" is
 # "-" or a build tag the binary was built with. "-" as a license or
-# source means NOASSERTION. sumi is MIT (LICENSE, chosen 27 Dec 2026); its
-# source stays "-" until the repository exists (T6.6). Keep this in step with the assets'
+# source means NOASSERTION. sumi is MIT (LICENSE, chosen 27 Dec 2026), at
+# https://github.com/scottdef/go-sumi. Keep this in step with the assets'
 # READMEs: internal/charts/assets/README.md, internal/glass/font/gofont/README.
-sumi                                 -      MIT           -      -
+sumi                                 -      MIT           -      https://github.com/scottdef/go-sumi
 stdlib                               -      BSD-3-Clause  -      https://go.dev/dl/
 github.com/go-echarts/go-echarts/v2  -      MIT           -      https://github.com/go-echarts/go-echarts
 echarts.min.js                       5.4.3  Apache-2.0    -      https://github.com/apache/echarts

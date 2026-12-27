@@ -64,10 +64,15 @@ These need you, not CI:
    the file. The key has no passphrase (like `signify -n`), because the
    standard library has no bcrypt_pbkdf; the secret store protects it
    instead.
-4. **License.** sumi is MIT (`LICENSE`). Once the repository exists, put
-   its URL as the source on sumi's line in `sbom.txt`.
-5. **Apply `infra/github.tf`.** It creates the `budget` label and the
-   branch protection that CI's alerts rely on.
+4. **License.** sumi is MIT (`LICENSE`); sumi's line in `sbom.txt` names
+   it and the repository, https://github.com/scottdef/go-sumi.
+5. **Apply `infra/github.tf`** (`cd infra`, then
+   `GITHUB_TOKEN=$(gh auth token) terraform apply`). It manages the
+   repository, the `budget` label that CI's alerts use, and protection on
+   `main`, which requires CI's `build` job. The repository was made on
+   GitHub first, so it was brought in once with
+   `terraform import github_repository.sumi go-sumi`. The state stays
+   local and out of git.
 
 **If the key leaks:** make a new pair, commit the new `keys/sumi.pub` with
 a note naming the old key's base64 line as revoked, replace the secret, and
