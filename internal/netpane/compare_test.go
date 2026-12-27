@@ -53,12 +53,16 @@ func servePreview(t *testing.T, files map[string]int) (*preview.Preview, string)
 // (GOMAXPROCS 2 and 20, with and without -race, alone and under load), the
 // other three within 5%. The deviation from TASKS' 10% is the human's call.
 //
-// Under -race, LAN is logged, not gated: the race detector multiplies that
-// host CPU, which the estimate leaves out by design (+27% on GitHub's runner,
-// 27 Dec 2026). verify.sh and CI run this test again without -race, so the
-// 15% gate still holds everywhere.
+// Under -race every profile is logged, not gated: the race detector
+// multiplies that host CPU, which the estimate leaves out by design. On
+// GitHub's runner, 27 Dec 2026, it put LAN at +27% and Wi-Fi at +12% in one
+// run and +4% in the next. verify.sh and CI run this test again without
+// -race, which holds all four to the limits above.
 func TestEstimateVsMeasure(t *testing.T) {
 	pv, addr := servePreview(t, testSite)
+	if raceEnabled {
+		t.Log("under -race: logged, not gated (see above)")
+	}
 	for _, p := range Profiles {
 		// Compare keeps the fastest run. A LAN load takes about 12 ms, so
 		// three runs can all land while verify's other packages hold the
@@ -76,9 +80,8 @@ func TestEstimateVsMeasure(t *testing.T) {
 		if p.Name == "LAN" {
 			limit = 0.15
 		}
-		if raceEnabled && p.Name == "LAN" {
-			t.Logf("LAN: not gated under -race (see above); the run without -race gates it")
-			continue
+		if raceEnabled {
+			continue // logged only; the run without -race gates it
 		}
 		if row.Diff < -limit || row.Diff > limit {
 			t.Errorf("%s: %s apart, beyond %.0f%%", p.Name, row.DiffText(), 100*limit)
