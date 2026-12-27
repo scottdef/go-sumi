@@ -2,7 +2,7 @@
 
 Work top to bottom. One task per commit. A task is done when its **Accept** items pass and `scripts/verify.sh` is green; then tick it here and fill in **Notes** with any measured numbers. Section references (§) point to `docs/PLAN.md`.
 
-**Status:** P0 through P5 are done, plus P6's local parts (T6.1–T6.5, 26 Dec 2026). P3 has one flagged deviation: T3.7 gates LAN at 15%. Human checks still open: the browser checklist (two runs); P4's terminals on macOS, the BSDs, Windows and Plan 9; glass on a real console, Plan 9 and Windows. Next up: **T6.6**, the first live run, which needs the human: push, `gh`, `terraform`, the release key, and a license.
+**Status:** P0 through P5 are done, plus P6's local parts (T6.1–T6.5, 26 Dec 2026). P3 has one flagged deviation: T3.7 gates LAN at 15%. Human checks still open: the browser checklist (two runs); P4's terminals on macOS, the BSDs, Windows and Plan 9; glass on a real console, Plan 9 and Windows. Next up: **T6.7**, the first live run, which needs the human: `gh` and `terraform` installed and logged in, the GitHub owner, and the release key. T6.6 recorded the license (MIT).
 
 ## Open decisions (the human's call; build on the defaults)
 
@@ -309,4 +309,7 @@ PLAN §7 lists P6 as signed checksums, an SBOM from `go version -m`, docs, a bud
 - [x] **T6.5** Release notes for v1.0.0; release.yml publishes them instead of generated notes
   - **Accept:** `docs/releases/v1.0.0.md` covers what is in 1.0, the binaries, measured budgets, known limits and what was only cross-compiled; release.yml refuses a tag without `docs/releases/<tag>.md` before building anything, and passes it as `--notes-file` with `--verify-tag`
   - **Notes:** I rehearsed release.yml's steps locally for `v1.0.0` with a throwaway key: an unsigned build, then sizegate, then the signed rebuild. They gave 36 files, identical SHA256SUMS, and a signature that `-C` checks. The run took 12 s with a warm build cache. The binaries report `sumi v1.0.0`, and the SBOMs say `v1.0.0`.
-- [ ] **T6.6** First live run of the workflows and the Terraform, which closes the known gap above (the human: push, `gh`, `terraform`, the release key and its secret)
+- [x] **T6.6** License: MIT, chosen by the human on 27 Dec 2026
+  - **Accept:** `LICENSE` holds the MIT text; sumi's line in `sbom.txt` says MIT, so every SBOM declares it; `TestRepoExtra` fails if the two disagree; README, RELEASING and the v1.0.0 notes say so
+  - **Notes:** The copyright line reads "The sumi authors" (the commits' author is `sumi-seed`, and no personal name is recorded); change it if you want a person or an organization there. sumi's source in `sbom.txt` stays NOASSERTION until the repository exists (T6.7).
+- [ ] **T6.7** First live run of the workflows and the Terraform, which closes the known gap above (the human: install and log in to `gh` and `terraform`, name the GitHub owner, make the release key and set its secret)

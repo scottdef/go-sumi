@@ -64,8 +64,8 @@ These need you, not CI:
    the file. The key has no passphrase (like `signify -n`), because the
    standard library has no bcrypt_pbkdf; the secret store protects it
    instead.
-4. **Pick a license** and add `LICENSE`. Then set sumi's line in `sbom.txt`
-   to its SPDX identifier and the repository URL.
+4. **License.** sumi is MIT (`LICENSE`). Once the repository exists, put
+   its URL as the source on sumi's line in `sbom.txt`.
 5. **Apply `infra/github.tf`.** It creates the `budget` label and the
    branch protection that CI's alerts rely on.
 

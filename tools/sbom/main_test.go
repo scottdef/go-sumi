@@ -168,6 +168,9 @@ func TestRepoExtra(t *testing.T) {
 	got := map[string]bool{}
 	for _, c := range cs {
 		got[c.name] = true
+		if c.name == "sumi" && c.license != "MIT" {
+			t.Errorf("sumi's license is %q, but LICENSE is MIT", c.license)
+		}
 	}
 	for _, n := range []string{"sumi", "stdlib", "github.com/go-echarts/go-echarts/v2", "echarts.min.js", "go-fonts"} {
 		if !got[n] {

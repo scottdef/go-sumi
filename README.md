@@ -125,8 +125,8 @@ into the binary.
 
 ## License
 
-Not chosen yet. Until there is a `LICENSE` file, no license is granted.
-The bundled third-party parts keep their own licenses:
+MIT: see `LICENSE`. The bundled third-party parts keep their own
+licenses:
 
 - Apache ECharts: Apache-2.0, with its NOTICE in `internal/charts/assets/`.
 - The Go fonts: BSD-3-Clause, printed by `sumi glass -licenses`.
