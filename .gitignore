@@ -2,3 +2,9 @@ dist/
 prof/
 *.test
 *.out
+# Terraform's working files and state (state can hold secrets); the lock file is kept
+infra/.terraform/
+*.tfstate
+*.tfstate.*
+# the release signing key: it belongs in the SUMI_SIGNING_KEY secret, never in git
+*.sec

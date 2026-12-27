@@ -16,7 +16,7 @@ Work top to bottom. One task per commit. A task is done when its **Accept** item
 
 ## Known gaps carried over from planning
 
-- The GitHub workflows, `scripts/record-budget.sh` and `infra/github.tf` have never run against a live repo. The YAML parses and the scripts pass `bash -n`; Terraform has not been through `validate`.
+- The GitHub workflows, `scripts/record-budget.sh` and `infra/github.tf` have never run against a live repo. The YAML parses and the scripts pass `bash -n`; `infra/github.tf` passes `terraform validate` and `fmt` (Terraform 1.17.3, integrations/github 6.13.0, locked in `infra/.terraform.lock.hcl`, 27 Dec 2026) but has not been applied.
 - macOS, Windows, BSD and Plan 9 binaries cross-compile but have never been run.
 - `budget.PrivateKiB` and `PeakKiB` are implemented only on Linux; `budget.CPU` on Unix and Windows.
 
