@@ -1,0 +1,159 @@
+/* sumi docs: ink on paper, the same palette as the workbench. System fonts
+   only: like sumi itself, the site never reaches for a CDN. */
+:root {
+  --paper: #fbfaf6;
+  --paper-2: #f3f1ea;
+  --rule: #e2ded2;
+  --ink: #1d1c1a;
+  --ink-2: #57544d;
+  --ink-3: #8a867c;
+  --accent: #2a5aa0;
+  --accent-wash: #edf1f8;
+  --code-bg: #f3f1ea;
+  --warn: #8a5a00;
+  --warn-wash: #fbf3e2;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "DejaVu Sans", sans-serif;
+  --mono: ui-monospace, "Go Mono", "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #161514;
+    --paper-2: #1e1d1b;
+    --rule: #34322e;
+    --ink: #e9e6de;
+    --ink-2: #b5b1a6;
+    --ink-3: #85817a;
+    --accent: #8fb0e6;
+    --accent-wash: #1d2533;
+    --code-bg: #201f1c;
+    --warn: #e2b85c;
+    --warn-wash: #2a2416;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.6 var(--sans);
+}
+a { color: var(--accent); text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--paper); padding: .5rem 1rem; z-index: 2; }
+
+/* Layout: a fixed sidebar beside one readable column. */
+.shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100vh; }
+.side {
+  position: sticky; top: 0; align-self: start;
+  height: 100vh; overflow-y: auto;
+  padding: 1.5rem 1.25rem 2rem;
+  background: var(--paper-2);
+  border-right: 1px solid var(--rule);
+  font-size: .9rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+.brand { display: block; font-weight: 700; font-size: 1.35rem; color: var(--ink); text-decoration: none; letter-spacing: .01em; }
+.brand .ink { font-weight: 400; margin-right: .15rem; }
+.tag { margin: .1rem 0 1.25rem; color: var(--ink-3); font-size: .8rem; }
+.side h2 {
+  margin: 1.25rem 0 .35rem;
+  font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink-3);
+}
+.side ul { list-style: none; margin: 0; padding: 0; }
+.side li a {
+  display: block; padding: .2rem .5rem; margin: 0 -.5rem;
+  border-radius: 4px; color: var(--ink-2); text-decoration: none;
+}
+.side li a:hover { color: var(--ink); background: var(--rule); }
+.side li a[aria-current="page"] { color: var(--ink); font-weight: 600; background: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent); }
+.side .out { margin-top: 1.75rem; line-height: 1.9; font-size: .82rem; }
+.side .out a { color: var(--ink-2); }
+
+main { padding: 2.5rem clamp(1.25rem, 4vw, 3.5rem) 3rem; }
+.doc { max-width: 50rem; }
+footer {
+  max-width: 50rem; margin-top: 4rem; padding-top: 1rem;
+  border-top: 1px solid var(--rule); color: var(--ink-3); font-size: .82rem;
+}
+footer a { color: var(--ink-2); }
+
+@media (max-width: 52rem) {
+  .shell { display: block; }
+  .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .side ul { display: flex; flex-wrap: wrap; gap: .1rem .9rem; }
+  .side li a { margin: 0; padding: .15rem 0; }
+  .side li a[aria-current="page"] { background: none; box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
+  main { padding-top: 1.5rem; }
+}
+
+/* Text. */
+.doc h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 1rem; letter-spacing: -.01em; }
+.doc h2 { font-size: 1.45rem; line-height: 1.3; margin: 2.75rem 0 .75rem; padding-top: .5rem; border-top: 1px solid var(--rule); }
+.doc h3 { font-size: 1.12rem; margin: 2rem 0 .5rem; }
+.doc h4 { font-size: 1rem; margin: 1.5rem 0 .4rem; color: var(--ink-2); }
+.doc h1 + p { font-size: 1.12rem; color: var(--ink-2); }
+.doc p, .doc ul, .doc ol { margin: 0 0 1rem; }
+.doc li { margin: .2rem 0; }
+.doc li > p { margin: 0 0 .4rem; }
+.doc hr { border: 0; border-top: 1px solid var(--rule); margin: 2.5rem 0; }
+.doc blockquote {
+  margin: 1.25rem 0; padding: .75rem 1rem;
+  background: var(--accent-wash); border-left: 3px solid var(--accent);
+  border-radius: 0 4px 4px 0; color: var(--ink);
+}
+.doc blockquote p:last-child { margin-bottom: 0; }
+.doc strong { font-weight: 650; }
+.doc h2 a, .doc h3 a { color: inherit; text-decoration: none; }
+
+/* Code. */
+code, pre { font-family: var(--mono); font-size: .86em; }
+:not(pre) > code { background: var(--code-bg); padding: .1em .35em; border-radius: 3px; border: 1px solid var(--rule); white-space: nowrap; }
+td :not(pre) > code, li :not(pre) > code, p :not(pre) > code { white-space: normal; overflow-wrap: anywhere; }
+pre, div.highlight {
+  background: var(--code-bg); border: 1px solid var(--rule); border-radius: 6px;
+  padding: .85rem 1rem; margin: 0 0 1.25rem; overflow-x: auto; line-height: 1.45;
+}
+div.highlight pre, div.highlighter-rouge pre { background: none; border: 0; padding: 0; margin: 0; }
+div.highlighter-rouge { margin: 0 0 1.25rem; }
+div.highlighter-rouge div.highlight { margin: 0; }
+/* Output and screens (```text) read as paper with a rule, so a command and
+   what it printed are told apart at a glance. */
+:is(div.language-text, div.language-plaintext) div.highlight {
+  background: transparent; border: 0; border-left: 3px solid var(--rule);
+  border-radius: 0; padding: .55rem 1rem;
+}
+:is(div.language-text, div.language-plaintext) pre { line-height: 1.32; }
+:is(div.language-sh, div.language-powershell, div.language-dockerfile, div.language-yaml) + :is(div.language-text, div.language-plaintext) { margin-top: -.55rem; }
+
+/* Rouge, kept to a few quiet colours. */
+.highlight .c, .highlight .c1, .highlight .cm, .highlight .cs, .highlight .ch, .highlight .cp { color: var(--ink-3); font-style: italic; }
+.highlight .k, .highlight .kd, .highlight .kn, .highlight .kr, .highlight .kt, .highlight .kc, .highlight .nt { color: #7b3d97; }
+.highlight .s, .highlight .s1, .highlight .s2, .highlight .sb, .highlight .se, .highlight .sh, .highlight .dl, .highlight .si, .highlight .sx { color: #2c7a3a; }
+.highlight .m, .highlight .mi, .highlight .mf, .highlight .mh, .highlight .il { color: #a0522d; }
+.highlight .nf, .highlight .fm, .highlight .nb, .highlight .bp { color: var(--accent); }
+.highlight .nv, .highlight .vg, .highlight .vi, .highlight .na { color: #8a5a00; }
+.highlight .err { color: inherit; background: none; }
+@media (prefers-color-scheme: dark) {
+  .highlight .k, .highlight .kd, .highlight .kn, .highlight .kr, .highlight .kt, .highlight .kc, .highlight .nt { color: #c79be0; }
+  .highlight .s, .highlight .s1, .highlight .s2, .highlight .sb, .highlight .se, .highlight .sh, .highlight .dl, .highlight .si, .highlight .sx { color: #8fcf8f; }
+  .highlight .m, .highlight .mi, .highlight .mf, .highlight .mh, .highlight .il { color: #e0a070; }
+  .highlight .nv, .highlight .vg, .highlight .vi, .highlight .na { color: #e2b85c; }
+}
+
+/* Tables: the cheat sheets live in them. */
+.doc table { border-collapse: collapse; width: 100%; margin: 0 0 1.5rem; font-size: .92rem; display: block; overflow-x: auto; }
+.doc th, .doc td { text-align: left; vertical-align: top; padding: .45rem .7rem; border-bottom: 1px solid var(--rule); }
+.doc th { font-weight: 600; color: var(--ink-2); border-bottom: 2px solid var(--rule); white-space: nowrap; }
+.doc tbody tr:hover { background: var(--paper-2); }
+.doc td:first-child code { white-space: nowrap; }
+
+/* Screenshots. */
+.doc img { max-width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 6px 18px rgba(0,0,0,.05); }
+.doc p > img:only-child { display: block; margin: .5rem 0 .4rem; }
+.doc p > img:only-child + em, .doc p > em:only-child { display: block; color: var(--ink-3); font-size: .86rem; font-style: normal; }

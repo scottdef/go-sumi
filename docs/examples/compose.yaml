@@ -1,0 +1,20 @@
+# Your site twice: as it is, and as a phone on 3G would get it.
+#   docker build -f docs/examples/Dockerfile -t sumi .     (from the repository root)
+#   SITE=./path/to/site docker compose -f docs/examples/compose.yaml up
+# Then open http://127.0.0.1:8080/ (direct) and http://127.0.0.1:9000/ (3G).
+services:
+  site:
+    image: sumi
+    command: ["serve", "-addr", "0.0.0.0:8080", "/work"]
+    volumes:
+      - ${SITE:-.}:/work:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+  slow:
+    image: sumi
+    # The 3G preset from the Network pane: 1.6 Mbit/s, 150 ms one-way.
+    command: ["tunnel", "-listen", "0.0.0.0:9000", "-to", "site:8080",
+              "-mbit", "1.6", "-latency", "150ms"]
+    depends_on: [site]
+    ports:
+      - "127.0.0.1:9000:9000"

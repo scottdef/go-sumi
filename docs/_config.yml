@@ -1,0 +1,50 @@
+# GitHub Pages site for sumi: the user guide in guide/, plus MANUAL.md and
+# the release documents, rendered with _layouts/default.html.
+#
+# The pages are plain Markdown with no front matter, so the same files read
+# well on GitHub, in sumi's workbench and tui, and in sumi glass. GitHub
+# Pages' default plugins do the rest: optional-front-matter renders them,
+# titles-from-headings takes each title from its first heading, and
+# relative-links turns links to .md files into links to the built pages.
+#
+# Publish: Settings → Pages → Deploy from a branch → main, /docs.
+
+title: sumi
+description: One static Go binary that turns a directory into a workbench, with a network lab built on a fake clock.
+repository: scottdef/go-sumi
+url: https://scottdef.github.io
+baseurl: /go-sumi
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
+highlighter: rouge
+
+plugins:
+  - jekyll-optional-front-matter
+  - jekyll-titles-from-headings
+  - jekyll-relative-links
+  - jekyll-default-layout
+
+optional_front_matter:
+  remove_originals: true   # serve the built pages, not their Markdown beside them
+
+titles_from_headings:
+  strip_title: false
+
+relative_links:
+  enabled: true
+  collections: false
+
+defaults:
+  - scope: { path: "" }
+    values: { layout: default }
+
+# The design notes and the work log are written for the people building
+# sumi, and PLAN.md shows GitHub Actions expressions that Liquid would eat.
+# The site links to them on GitHub instead.
+exclude:
+  - PLAN.md
+  - TASKS.md
+  - CHECKLIST.md
