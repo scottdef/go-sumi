@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% if page.url == "/" %}{% assign doc_title = site.title | append: " · " | append: site.description %}{% else %}{% assign doc_title = page.title | append: " · " | append: site.title %}{% endif %}
+<title>{{ doc_title }}</title>
+<meta name="description" content="{{ site.description }}">
+<meta property="og:title" content="{{ doc_title }}">
+<meta property="og:description" content="{{ site.description }}">
+<link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}">
+</head>
+<body>
+{% assign nav = "Start|index.md|Overview;Start|guide/installation.md|Installation;Start|guide/quick-start.md|Quick start;Understand|guide/concepts.md|Concepts;Understand|guide/architecture.md|Architecture;Use|guide/workbench.md|Workbench;Use|guide/terminal.md|Terminal;Use|guide/glass.md|Glass;Use|guide/network.md|Network simulator;Use|guide/docker.md|Docker;Reference|guide/cheatsheet.md|Cheat sheet;Reference|guide/cheatsheet-advanced.md|Advanced cheat sheet;Reference|MANUAL.md|Manual;Reference|RELEASING.md|Releasing;Reference|releases/v1.0.0.md|Release notes 1.0.0" | split: ";" %}
+<a class="skip" href="#content">Skip to the content</a>
+<div class="shell">
+  <nav class="side" aria-label="Guide">
+    <a class="brand" href="{{ '/' | relative_url }}"><span class="ink" aria-hidden="true">墨</span> sumi</a>
+    <p class="tag">a workbench in one binary</p>
+    {% assign group = "" %}
+    {% for entry in nav %}
+      {% assign f = entry | split: "|" %}
+      {% if f[0] != group %}
+        {% unless group == "" %}</ul>{% endunless %}
+        <h2>{{ f[0] }}</h2><ul>
+        {% assign group = f[0] %}
+      {% endif %}
+      {% assign href = f[1] | replace: ".md", ".html" | replace: "index.html", "" | prepend: "/" %}
+      <li><a href="{{ href | relative_url }}"{% if page.path == f[1] %} aria-current="page"{% endif %}>{{ f[2] }}</a></li>
+    {% endfor %}
+    </ul>
+    <p class="out">
+      <a href="https://github.com/{{ site.repository }}">Source on GitHub</a><br>
+      <a href="https://github.com/{{ site.repository }}/releases/latest">Latest release</a><br>
+      <a href="https://github.com/{{ site.repository }}/blob/main/docs/PLAN.md">Design notes (PLAN.md)</a>
+    </p>
+  </nav>
+  <main id="content">
+    <article class="doc">
+{{ content }}
+    </article>
+    <footer>
+      <a href="https://github.com/{{ site.repository }}/blob/main/docs/{{ page.path }}">This page's Markdown</a>
+      · sumi is MIT-licensed
+      · this guide is plain Markdown, so <code>sumi glass docs/</code> reads it offline
+    </footer>
+  </main>
+</div>
+</body>
+</html>

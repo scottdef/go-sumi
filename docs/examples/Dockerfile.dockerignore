@@ -1,0 +1,10 @@
+# Keep the build context to what go build needs; never send state or keys.
+.git
+.claude
+dist
+prof
+infra
+docs
+exp
+*.sec
+*.tfstate*

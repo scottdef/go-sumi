@@ -116,6 +116,10 @@ into the binary.
 
 ## Documents
 
+- The user guide, <https://scottdef.github.io/go-sumi/>: installation,
+  a quick start, concepts, architecture, each face, the network
+  simulator, Docker, and cheat sheets. Its source is plain Markdown in
+  `docs/`, so `sumi glass docs/` reads it offline.
 - `docs/MANUAL.md`: every command, flag and key.
 - `docs/PLAN.md`: the design, and why.
 - `docs/TASKS.md`: the work, task by task, with measurements.

@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+# sumi from a published release: download, check against SHA256SUMS, ship.
+#   docker build -f docs/examples/Dockerfile.release -t sumi .
+#   docker build -f docs/examples/Dockerfile.release --build-arg BIN=sumi-glass -t sumi-glass .
+FROM alpine:3.21 AS fetch
+ARG VERSION=v1.0.0
+ARG BIN=sumi
+ARG TARGETARCH
+WORKDIR /dl
+ADD https://github.com/scottdef/go-sumi/releases/download/${VERSION}/SHA256SUMS .
+ADD https://github.com/scottdef/go-sumi/releases/download/${VERSION}/${BIN}-linux-${TARGETARCH} .
+RUN grep " ${BIN}-linux-${TARGETARCH}$" SHA256SUMS > want \
+ && sha256sum -c want \
+ && install -m 755 ${BIN}-linux-${TARGETARCH} /sumi \
+ && mkdir -p /out/fs/tmp /out/fs/work && chmod 1777 /out/fs/tmp && chown 65534:65534 /out/fs/work
+
+FROM scratch
+# scratch has no /tmp and no home. Copying the folders' parent keeps their
+# modes: /tmp is sticky and world-writable, so any --user works, and sumi ctl
+# makes its own 0700 folder inside it.
+COPY --from=fetch /sumi /sumi
+COPY --from=fetch /out/fs/ /
+ENV HOME=/tmp XDG_RUNTIME_DIR=/tmp
+USER 65534:65534
+WORKDIR /work
+EXPOSE 8080
+ENTRYPOINT ["/sumi"]
+CMD ["serve", "-addr", "0.0.0.0:8080", "/work"]
